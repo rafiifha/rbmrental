@@ -1,0 +1,81 @@
+@extends('layouts.app')
+
+@section('title', 'Customer')
+@section('heading', 'Customer')
+@section('subheading', 'Data penyewa beserta foto identitasnya.')
+
+@section('actions')
+    <a href="{{ route('customer.create') }}" class="btn btn-primary"><i data-lucide="plus"></i> Tambah customer</a>
+@endsection
+
+@section('content')
+    <div class="card">
+        <div class="card-header">
+            <form method="GET" class="input-group w-full sm:w-80">
+                <i data-lucide="search"></i>
+                <input type="search" name="search" value="{{ $search }}" class="input" placeholder="Cari nama, telepon, alamat…">
+            </form>
+            <span class="hidden text-xs text-muted sm:block">{{ $customers->total() }} customer</span>
+        </div>
+        <div class="table-wrap">
+            <table class="table">
+                <thead>
+                <tr><th>Customer</th><th>Kontak</th><th>Alamat</th><th>Identitas</th><th>Status</th><th class="text-right">Aksi</th></tr>
+                </thead>
+                <tbody>
+                @forelse ($customers as $c)
+                    <tr>
+                        <td>
+                            <div class="flex items-center gap-3">
+                                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-100 text-xs font-semibold text-neutral-700">
+                                    {{ \Illuminate\Support\Str::of($c->nama_customer)->explode(' ')->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join('') }}
+                                </span>
+                                <div>
+                                    <p class="font-medium">{{ $c->nama_customer }}</p>
+                                    <p class="text-xs text-muted">#{{ $c->id_customer }} · {{ $c->gender }}</p>
+                                </div>
+                            </div>
+                        </td>
+                        <td class="whitespace-nowrap">
+                            <p class="tabular-nums">{{ $c->no_telpon }}</p>
+                            @if ($c->email)
+                                <p class="max-w-48 truncate text-xs text-muted">{{ $c->email }}</p>
+                            @else
+                                <p class="text-xs text-neutral-400">Tanpa email</p>
+                            @endif
+                        </td>
+                        <td class="max-w-56 truncate text-muted">{{ $c->alamat }}</td>
+                        <td>
+                            @if ($c->fotoUrl())
+                                <img src="{{ $c->fotoUrl() }}" alt="Identitas {{ $c->nama_customer }}" class="thumb" data-preview data-title="Identitas · {{ $c->nama_customer }}">
+                            @else
+                                <span class="text-muted">—</span>
+                            @endif
+                        </td>
+                        <td>
+                            @if ($c->sewa_aktif_count)
+                                <span class="badge badge-dark">Menyewa</span>
+                            @else
+                                <span class="badge badge-light">Bebas</span>
+                            @endif
+                        </td>
+                        <td>
+                            <div class="flex justify-end gap-1">
+                                <a href="{{ route('customer.edit', $c) }}" class="btn btn-ghost btn-icon btn-sm" title="Ubah" aria-label="Ubah"><i data-lucide="pencil"></i></a>
+                                <form method="POST" action="{{ route('customer.destroy', $c) }}" data-danger
+                                      data-confirm-title="Hapus {{ $c->nama_customer }}?" data-confirm="Data customer dan foto identitasnya akan dihapus permanen.">
+                                    @csrf @method('DELETE')
+                                    <button class="btn btn-ghost btn-icon btn-sm hover:!text-danger" title="Hapus" aria-label="Hapus"><i data-lucide="trash-2"></i></button>
+                                </form>
+                            </div>
+                        </td>
+                    </tr>
+                @empty
+                    <tr><td colspan="6"><div class="empty"><i data-lucide="users"></i>Tidak ada customer yang cocok.</div></td></tr>
+                @endforelse
+                </tbody>
+            </table>
+        </div>
+        {{ $customers->links() }}
+    </div>
+@endsection
