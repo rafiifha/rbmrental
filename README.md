@@ -1,4 +1,4 @@
-# Rent Wheels — Aplikasi Rental Mobil (Laravel 12)
+# Rent Wheels - Aplikasi Rental Mobil
 
 Database: MySQL `rental` (tabel `petugas`, `customer`, `mobil`, `sewa`), warisan dari aplikasi PHP native
 di folder induk.
