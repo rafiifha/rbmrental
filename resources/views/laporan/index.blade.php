@@ -5,14 +5,14 @@
 @section('subheading', 'Riwayat seluruh transaksi sewa.')
 
 @section('actions')
-    <a href="{{ route('laporan.csv', request()->query()) }}" class="btn btn-secondary"><i data-lucide="file-spreadsheet"></i> Unduh Excel (CSV)</a>
+    <a id="live-csv" data-live-region href="{{ route('laporan.csv', request()->query()) }}" class="btn btn-secondary"><i data-lucide="file-spreadsheet"></i> Unduh Excel (CSV)</a>
     <button type="button" onclick="window.print()" class="btn btn-secondary"><i data-lucide="printer"></i> Cetak</button>
 @endsection
 
 @section('content')
     @php($rp = fn ($n) => 'Rp '.number_format($n, 0, ',', '.'))
 
-    <form method="GET" class="card mb-6 grid gap-4 p-4 print:hidden sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto] lg:items-end">
+    <form method="GET" action="{{ route('laporan.index') }}" data-live class="card mb-6 grid gap-4 p-4 print:hidden sm:grid-cols-2 lg:grid-cols-[1fr_auto_auto_auto_auto] lg:items-end">
         <div>
             <label class="label text-xs" for="search">Cari</label>
             <div class="input-group">
@@ -38,7 +38,7 @@
             <label class="label text-xs" for="sampai">Sampai</label>
             <input id="sampai" type="date" name="sampai" value="{{ $sampai }}" class="input">
         </div>
-        <div class="flex gap-2">
+        <div id="live-terapkan" data-live-region class="flex gap-2">
             <button class="btn btn-primary flex-1"><i data-lucide="sliders-horizontal"></i> Terapkan</button>
             @if ($search || $status || $dari || $sampai)
                 <a href="{{ route('laporan.index') }}" class="btn btn-ghost btn-icon" title="Reset" aria-label="Reset filter"><i data-lucide="rotate-ccw"></i></a>
@@ -46,14 +46,14 @@
         </div>
     </form>
 
-    <div class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+    <div id="live-ringkasan" data-live-region class="mb-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         @foreach ([
             ['Transaksi', number_format($ringkasan->jumlah, 0, ',', '.'), 'receipt'],
             ['Biaya sewa', $rp($ringkasan->sewa), 'car-front'],
             ['Denda & kerusakan', $rp($ringkasan->denda + $ringkasan->kerusakan), 'timer'],
             ['Total pendapatan', $rp($ringkasan->sewa + $ringkasan->denda + $ringkasan->kerusakan), 'wallet'],
         ] as [$label, $value, $icon])
-            <div class="card p-5 {{ $loop->last ? '!bg-ink !border-ink text-white' : '' }}">
+            <div class="card p-5 {{ $loop->last ? '!bg-pine !border-pine text-white' : '' }}">
                 <div class="flex items-center justify-between text-sm {{ $loop->last ? 'text-neutral-400' : 'text-muted' }}">
                     {{ $label }} <i data-lucide="{{ $icon }}" class="size-4"></i>
                 </div>
@@ -62,7 +62,7 @@
         @endforeach
     </div>
 
-    <div class="card">
+    <div id="live-hasil" data-live-region class="card">
         <div class="table-wrap">
             <table class="table">
                 <thead>
@@ -78,7 +78,7 @@
                         <td class="font-mono text-xs font-medium">{{ $s->id_sewa }}</td>
                         <td class="whitespace-nowrap">
                             <p class="font-medium">{{ $s->customer->nama_customer ?? '—' }}</p>
-                            <p class="text-xs text-muted">{{ $s->mobil?->merk ?? '—' }} · <span class="font-mono">{{ $s->mobil?->no_plat }}</span></p>
+                            <p class="text-xs text-muted">{{ $s->mobil?->merk ?? '—' }} · <span class="plate">{{ $s->mobil?->no_plat }}</span></p>
                         </td>
                         <td class="whitespace-nowrap text-xs">
                             <p>{{ $s->tlg_sewa->translatedFormat('d M') }} – {{ $s->tgl_kembali->translatedFormat('d M Y') }}

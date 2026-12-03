@@ -6,7 +6,12 @@ import * as icons from './icons';
  * Ikon: <i data-lucide="car"></i> -> SVG. Juga untuk elemen yang
  * ditambahkan belakangan (toast, dialog, dsb).
  * ------------------------------------------------------------------ */
-const renderIcons = () => createIcons({ icons, attrs: { 'stroke-width': 1.75 } });
+const renderIcons = () => {
+    if (!document.querySelector('[data-lucide]')) return;
+    createIcons({ icons, attrs: { 'stroke-width': 1.75 } });
+    // SVG hasil Lucide masih membawa data-lucide. Tanpa dihapus, observer di bawah merender ulang tanpa henti.
+    document.querySelectorAll('[data-lucide]').forEach(el => el.removeAttribute('data-lucide'));
+};
 let iconQueued = false;
 new MutationObserver(() => {
     if (iconQueued) return;
@@ -147,6 +152,127 @@ Alpine.data('filePreview', (initial = null) => ({
         input.files = e.dataTransfer.files;
         input.dispatchEvent(new Event('change'));
     },
+}));
+
+/* ------------------------------------------------------------------ *
+ * Menu melayang: posisi fixed mengikuti tombol, jadi tidak terpotong
+ * tabel/kartu. x-data="menu", tombol @click="toggle($event)", panel x-ref="panel".
+ * ------------------------------------------------------------------ */
+Alpine.data('menu', () => ({
+    open: false,
+    init() {
+        // Jangan menutup saat isian di dalam menu sedang diketik (keyboard HP memicu scroll).
+        this.tutup = e => {
+            const p = this.$refs.panel;
+            if (this.open && !p?.contains(e.target) && !p?.contains(document.activeElement)) this.open = false;
+        };
+        window.addEventListener('scroll', this.tutup, true);
+    },
+    destroy() {
+        window.removeEventListener('scroll', this.tutup, true);
+    },
+    toggle(e) {
+        const tombol = e.currentTarget.getBoundingClientRect();
+        this.open = !this.open;
+        if (!this.open) return;
+        this.$nextTick(() => {
+            const p = this.$refs.panel, w = p.offsetWidth, h = p.offsetHeight;
+            const bawah = tombol.bottom + 6 + h <= window.innerHeight - 8;
+            const kiri = document.querySelector('main').getBoundingClientRect().left + 8; // jangan sampai di balik sidebar
+            p.style.left = Math.min(Math.max(kiri, tombol.right - w), window.innerWidth - w - 8) + 'px';
+            p.style.top = Math.max(8, bawah ? tombol.bottom + 6 : tombol.top - h - 6) + 'px';
+        });
+    },
+}));
+
+/* ------------------------------------------------------------------ *
+ * Filter langsung: form[data-live] & a[data-live] memperbarui setiap
+ * [data-live-region] (dicocokkan lewat id) tanpa memuat ulang halaman.
+ * ------------------------------------------------------------------ */
+let liveAbort = null, liveTimer = null;
+async function muatLive(url) {
+    clearTimeout(liveTimer);
+    liveAbort?.abort();
+    const ctrl = liveAbort = new AbortController();
+    document.body.classList.add('live-loading');
+    try {
+        const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: 'text/html' } });
+        if (!res.ok || res.redirected) return location.assign(url);
+        const doc = new DOMParser().parseFromString(await res.text(), 'text/html');
+        document.querySelectorAll('[data-live-region]').forEach(el => {
+            const baru = doc.getElementById(el.id);
+            if (baru) el.replaceWith(document.importNode(baru, true));
+        });
+        history.replaceState(null, '', url);
+    } catch (e) {
+        if (e.name !== 'AbortError') location.assign(url);
+    } finally {
+        if (liveAbort === ctrl) document.body.classList.remove('live-loading');
+    }
+}
+const urlForm = form => {
+    const q = new URLSearchParams([...new FormData(form)].filter(([, v]) => v !== ''));
+    return form.action.split('?')[0] + (q.size ? '?' + q : '');
+};
+document.addEventListener('input', e => {
+    const form = e.target.closest('form[data-live]');
+    if (!form) return;
+    clearTimeout(liveTimer);
+    liveTimer = setTimeout(() => muatLive(urlForm(form)), e.target.type === 'search' ? 300 : 0);
+});
+document.addEventListener('submit', e => {
+    if (!e.target.matches('form[data-live]')) return;
+    e.preventDefault();
+    muatLive(urlForm(e.target));
+});
+document.addEventListener('click', e => {
+    const a = e.target.closest('a[data-live]');
+    if (!a || e.ctrlKey || e.metaKey || e.shiftKey || !document.querySelector('[data-live-region]')) return;
+    e.preventDefault();
+    muatLive(a.href);
+});
+
+/* ------------------------------------------------------------------ *
+ * Pencarian cepat (Ctrl+K): pindah menu, aksi, atau cari data.
+ * ------------------------------------------------------------------ */
+Alpine.data('palette', ({ menu, cari }) => ({
+    open: false, q: '', aktif: 0,
+    buka() {
+        this.open = true; this.q = ''; this.aktif = 0;
+        this.$root.style.removeProperty('display'); // x-show baru tampil di frame berikutnya; elemen tersembunyi tidak bisa difokus
+        this.$refs.q.focus();
+    },
+    get hasil() {
+        const q = this.q.trim(), k = q.toLowerCase();
+        const cocok = menu.filter(m => !k || m.label.toLowerCase().includes(k));
+        if (!q) return cocok;
+        return [...cocok, ...cari.map(c => ({ label: `Cari "${q}" di ${c.label}`, url: `${c.url}?search=${encodeURIComponent(q)}` }))];
+    },
+    geser(n) {
+        this.aktif = (this.aktif + n + this.hasil.length) % this.hasil.length;
+        this.$nextTick(() => this.$refs.daftar.querySelector('[aria-selected=true]')?.scrollIntoView({ block: 'nearest' }));
+    },
+    pilih() { const h = this.hasil[this.aktif]; if (h) location.assign(h.url); },
+}));
+
+/* Papan armada di dashboard: pilih pelat untuk melihat detail & aksinya. */
+Alpine.data('armada', mobil => ({
+    mobil, filter: null,
+    pilih: (mobil.find(m => m.status === 'terlambat') ?? mobil[0])?.id,
+    get terpilih() { return this.mobil.find(m => m.id === this.pilih); },
+    saring(s) {
+        this.filter = this.filter === s ? null : s;
+        if (this.filter && this.terpilih?.status !== s) this.pilih = this.mobil.find(m => m.status === s)?.id;
+    },
+}));
+
+/* Grafik pendapatan: arahkan/fokus ke batang untuk membaca bulannya. */
+Alpine.data('grafikPendapatan', data => ({
+    rentang: 6, sorot: null,
+    get batang() { return data.slice(-this.rentang); },
+    get maks() { return Math.max(1, ...this.batang.map(b => b.total)); },
+    get tampil() { return this.batang[this.sorot] ?? this.batang[this.batang.length - 1]; },
+    ringkas: n => n >= 1e6 ? (n / 1e6).toLocaleString('id-ID', { maximumFractionDigits: 1 }) + ' jt' : n > 0 ? Math.round(n / 1e3) + ' rb' : '0',
 }));
 
 window.Alpine = Alpine;

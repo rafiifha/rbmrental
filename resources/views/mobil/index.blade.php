@@ -10,25 +10,26 @@
 
 @section('content')
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="inline-flex rounded-xl border border-line bg-paper p-1 text-sm">
+        <div id="live-tab" data-live-region class="tabs">
             @foreach (['' => 'Semua', 'Tersedia' => 'Tersedia', 'Disewa' => 'Disewa', 'servis' => 'Perlu servis'] as $val => $label)
                 <a href="{{ route('mobil.index', array_filter(['status' => $val, 'search' => $search])) }}"
-                   class="rounded-lg px-3.5 py-1.5 font-medium transition {{ $status === $val ? 'bg-ink text-white' : 'text-muted hover:text-ink' }}">{{ $label }}@if ($val === 'servis' && $jumlahServis) <span class="tabular-nums {{ $status === $val ? '' : 'text-danger' }}">({{ $jumlahServis }})</span>@endif</a>
+                   data-live class="tab {{ $status === $val ? 'active' : '' }}">{{ $label }}@if ($val === 'servis' && $jumlahServis) <span class="count count-danger">{{ $jumlahServis }}</span>@endif</a>
             @endforeach
         </div>
-        <form method="GET" class="input-group sm:w-80">
+        <form method="GET" action="{{ route('mobil.index') }}" data-live class="input-group sm:w-80">
             <i data-lucide="search"></i>
-            <input type="hidden" name="status" value="{{ $status }}">
+            <input id="live-nilai-status" data-live-region type="hidden" name="status" value="{{ $status }}">
             <input type="search" name="search" value="{{ $search }}" class="input" placeholder="Cari merk, plat, warna…">
         </form>
     </div>
 
+    <div id="live-hasil" data-live-region>
     @if ($mobils->isEmpty())
         <div class="card empty"><i data-lucide="car-front"></i>Tidak ada mobil yang cocok.</div>
     @else
         <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             @foreach ($mobils as $m)
-                <div class="card group flex flex-col overflow-hidden">
+                <div class="card group flex flex-col overflow-hidden transition-shadow hover:shadow-lift">
                     <div class="relative aspect-[4/3] overflow-hidden bg-neutral-100">
                         @if ($m->gambarUrl())
                             <img src="{{ $m->gambarUrl() }}" alt="{{ $m->merk }}" data-preview data-title="{{ $m->merk }} · {{ $m->no_plat }}"
@@ -36,19 +37,19 @@
                         @else
                             <div class="grid size-full place-items-center text-neutral-300"><i data-lucide="image" class="size-10"></i></div>
                         @endif
-                        <span class="badge absolute left-3 top-3 {{ $m->isTersedia() ? 'badge-light' : 'badge-dark' }}">
+                        <span class="badge absolute left-3 top-3 {{ $m->isTersedia() ? 'badge-ok' : 'badge-info' }}">
                             {{ $m->isTersedia() ? 'Tersedia' : 'Disewa' }}
                         </span>
                         @php $sv = $servis[$m->id_mobil] ?? null; @endphp
                         @if ($sv && $label = \App\Support\Servis::label($sv['level']))
-                            <span class="badge absolute right-3 top-3 {{ $sv['level'] === 'jatuh_tempo' ? 'badge-danger' : 'badge-light' }}">{{ $label }}</span>
+                            <span class="badge absolute right-3 top-3 {{ $sv['level'] === 'jatuh_tempo' ? 'badge-danger' : 'badge-warn' }}">{{ $label }}</span>
                         @endif
                     </div>
                     <div class="flex flex-1 flex-col p-4">
                         <div class="flex items-start justify-between gap-2">
                             <div class="min-w-0">
                                 <h3 class="truncate font-semibold tracking-tight">{{ $m->merk }}</h3>
-                                <p class="mt-0.5 font-mono text-xs text-muted">{{ $m->no_plat }}</p>
+                                <p class="plate mt-1">{{ $m->no_plat }}</p>
                             </div>
                             <span class="shrink-0 text-xs text-muted">#{{ $m->id_mobil }}</span>
                         </div>
@@ -63,30 +64,31 @@
                                     <span class="tabular-nums {{ $sv['level'] === 'jatuh_tempo' ? 'font-medium text-danger' : '' }}">{{ min($sv['persen'], 999) }}%</span>
                                 </div>
                                 <div class="mt-1 h-1 overflow-hidden rounded-full bg-neutral-100">
-                                    <div class="h-full rounded-full {{ $sv['level'] === 'jatuh_tempo' ? 'bg-danger' : 'bg-ink' }}" style="width: {{ min(100, $sv['persen']) }}%"></div>
+                                    <div class="h-full rounded-full {{ $sv['level'] === 'jatuh_tempo' ? 'bg-danger' : 'bg-brand' }}" style="width: {{ min(100, $sv['persen']) }}%"></div>
                                 </div>
                                 <p class="mt-1 truncate text-[11px] text-muted">{{ $sv['ket'] }}</p>
                             </div>
                         @endif
                         @if ($next = $m->sewa->first())
-                            <a href="{{ route('kalender') }}" class="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-line px-2.5 py-1.5 text-xs text-muted hover:border-ink hover:text-ink">
+                            <a href="{{ route('kalender') }}" class="mt-3 flex items-center gap-2 rounded-lg border border-dashed border-line px-2.5 py-1.5 text-xs text-muted hover:border-brand hover:text-ink">
                                 <i data-lucide="calendar-clock" class="size-3.5 shrink-0"></i>
                                 <span class="truncate">Booking {{ $next->mulai()->translatedFormat('d M H:i') }}{{ $m->sewa->count() > 1 ? ' +'.($m->sewa->count() - 1).' lagi' : '' }}</span>
                             </a>
                         @endif
-                        <div class="mt-4 flex items-end justify-between border-t border-line pt-4">
+                        <div class="mt-auto pt-4">
+                        <div class="flex items-end justify-between border-t border-line pt-4">
                             <div>
                                 <p class="whitespace-nowrap text-lg font-semibold leading-tight tabular-nums">Rp {{ number_format($m->harga, 0, ',', '.') }}</p>
                                 <p class="text-xs text-muted">per hari</p>
                             </div>
                             <div class="-mr-1.5 flex">
                                 @if ($m->isTersedia())
-                                    <a href="{{ route('sewa.create', ['mobil' => $m->id_mobil]) }}" class="btn btn-ghost btn-icon btn-sm" title="Sewakan" aria-label="Sewakan"><i data-lucide="key-round"></i></a>
+                                    
                                 @endif
-                                <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                                    <button type="button" @click="open = !open" class="btn btn-ghost btn-icon btn-sm" title="Catat servis" aria-label="Catat servis"><i data-lucide="wrench"></i></button>
-                                    <form x-cloak x-show="open" x-transition.origin.bottom.right method="POST" action="{{ route('mobil.servis', $m) }}"
-                                          class="absolute bottom-full right-0 z-20 mb-2 w-64 space-y-3 rounded-xl border border-line bg-paper p-4 text-left shadow-pop">
+                                <div class="relative" x-data="menu" @click.outside="open = false" @keydown.escape="open = false">
+                                    <button type="button" @click="toggle($event)" :aria-expanded="open" class="btn btn-ghost btn-icon btn-sm" title="Catat servis" aria-label="Catat servis"><i data-lucide="wrench"></i></button>
+                                    <form x-cloak x-show="open" x-ref="panel" method="POST" action="{{ route('mobil.servis', $m) }}"
+                                          class="menu w-72 space-y-3 !p-4">
                                         @csrf
                                         <p class="text-sm font-medium">Catat servis selesai</p>
                                         <div>
@@ -113,6 +115,12 @@
                                 </form>
                             </div>
                         </div>
+                        @if ($m->isTersedia())
+                            <a href="{{ route('sewa.create', ['mobil' => $m->id_mobil]) }}" class="btn btn-secondary mt-3 w-full group-hover:border-brand group-hover:bg-brand group-hover:text-white"><i data-lucide="key-round"></i> Sewakan</a>
+                        @else
+                            <a href="{{ route('kalender') }}" class="btn btn-ghost mt-3 w-full"><i data-lucide="calendar-days"></i> Lihat jadwal</a>
+                        @endif
+                        </div>
                     </div>
                 </div>
             @endforeach
@@ -121,4 +129,5 @@
             <div class="card mt-6">{{ $mobils->links() }}</div>
         @endif
     @endif
+    </div>
 @endsection

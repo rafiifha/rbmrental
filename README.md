@@ -14,13 +14,13 @@ php artisan serve              # http://127.0.0.1:8000
 
 Saat mengembangkan tampilan: `npm run dev` (hot reload). Atau di Laragon, arahkan virtual host ke `public/`.
 
-Stack tampilan: Blade + Tailwind CSS 4 + Alpine.js + ikon Lucide + font Inter. Tema monokrom hitam-putih.
+Stack tampilan: Blade + Tailwind CSS 4 + Alpine.js + ikon Lucide + font Plus Jakarta Sans. Warna tema dan status diatur di `resources/css/app.css` (`@theme`).
 
 ## Menu
 
 | Menu | Isi |
 |---|---|
-| Dashboard | Statistik, sewa jatuh tempo terdekat, grafik pendapatan 6 bulan, mobil terpopuler. |
+| Dashboard | Papan armada (status tiap mobil), pekerjaan hari ini, jadwal terdekat, grafik pendapatan 6/12 bulan, pemakaian mobil. |
 | Sewa Aktif | Daftar mobil yang sedang disewa (filter terlambat), sewa baru, ubah, batalkan, kembalikan. |
 | Laporan | Semua transaksi, filter status/tanggal, ringkasan, unduh CSV (Excel), nota PDF. |
 | Mobil | Grid armada + foto, filter status, tambah/ubah/hapus. |

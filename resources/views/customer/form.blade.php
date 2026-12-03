@@ -38,7 +38,7 @@
                     <div class="grid grid-cols-2 gap-2">
                         @foreach (['Laki-laki', 'Perempuan'] as $g)
                             <label class="flex h-10 cursor-pointer items-center justify-center rounded-xl border border-line text-sm font-medium transition
-                                          has-[:checked]:border-ink has-[:checked]:bg-ink has-[:checked]:text-white hover:border-neutral-400">
+                                          has-[:checked]:border-brand has-[:checked]:bg-brand has-[:checked]:text-white hover:border-neutral-400">
                                 <input type="radio" name="gender" value="{{ $g }}" class="sr-only" required @checked(old('gender', $customer->gender) === $g)>
                                 {{ $g }}
                             </label>

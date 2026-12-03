@@ -3,7 +3,7 @@
     <label @dragover.prevent="dragging = true" @dragleave.prevent="dragging = false" @drop.prevent="drop($event)"
            class="relative flex aspect-[4/3] cursor-pointer flex-col items-center justify-center overflow-hidden rounded-2xl border-2 border-dashed transition
                   {{ $errors->has($name) ? 'border-danger' : 'border-line hover:border-neutral-400' }}"
-           :class="dragging && '!border-ink bg-neutral-50'">
+           :class="dragging && '!border-brand bg-neutral-50'">
         <template x-if="preview">
             <img :src="preview" alt="Pratinjau" class="absolute inset-0 size-full object-cover">
         </template>

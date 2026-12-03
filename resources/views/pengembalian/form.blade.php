@@ -29,16 +29,16 @@
             </div>
             <div class="p-5">
                 <p class="text-lg font-semibold tracking-tight">{{ $sewa->mobil?->merk }}</p>
-                <p class="font-mono text-xs text-muted">{{ $sewa->mobil?->no_plat }}</p>
+                <p class="plate mt-0.5">{{ $sewa->mobil?->no_plat }}</p>
 
                 <ol class="relative mt-6 space-y-5 border-l border-line pl-5 text-sm">
                     <li>
-                        <span class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-ink"></span>
+                        <span class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full bg-brand"></span>
                         <p class="text-xs text-muted">Mulai sewa</p>
                         <p class="font-medium">{{ $sewa->mulai()->translatedFormat('l, d M Y · H:i') }}</p>
                     </li>
                     <li>
-                        <span class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full border-2 border-ink bg-paper"></span>
+                        <span class="absolute -left-[5px] mt-1.5 size-2.5 rounded-full border-2 border-brand bg-paper"></span>
                         <p class="text-xs text-muted">Batas kembali</p>
                         <p class="font-medium">{{ $sewa->batasKembali()->translatedFormat('l, d M Y · H:i') }}</p>
                     </li>

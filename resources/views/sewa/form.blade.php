@@ -55,11 +55,11 @@
             {{-- 1. Periode --}}
             <section class="card">
                 <div class="card-header">
-                    <h2 class="card-title flex items-center gap-2.5"><span class="grid size-6 place-items-center rounded-full bg-ink text-xs text-white">1</span> Periode sewa</h2>
+                    <h2 class="card-title flex items-center gap-2.5"><span class="grid size-6 place-items-center rounded-full bg-brand text-xs text-white">1</span> Periode sewa</h2>
                     <div class="flex gap-1">
                         @foreach ([1, 2, 3, 7] as $d)
                             <button type="button" @click="setDurasi({{ $d }})" class="btn btn-secondary btn-sm"
-                                    :class="durasi === {{ $d }} && validRange && '!bg-ink !text-white !border-ink'">{{ $d }}h</button>
+                                    :class="durasi === {{ $d }} && validRange && '!bg-brand !text-white !border-brand'">{{ $d }}h</button>
                         @endforeach
                     </div>
                 </div>
@@ -69,7 +69,7 @@
                             @foreach (['langsung' => ['key-round', 'Serahkan sekarang', 'Mobil langsung dibawa customer'], 'booking' => ['calendar-days', 'Booking', 'Pesan untuk jadwal mendatang']] as $val => [$icon, $label, $desc])
                                 <button type="button" @click="setMode('{{ $val }}')"
                                         class="flex items-start gap-3 rounded-xl border p-3 text-left transition"
-                                        :class="modeEfektif === '{{ $val }}' ? 'border-ink ring-1 ring-ink bg-neutral-50' : 'border-line hover:border-neutral-400'">
+                                        :class="modeEfektif === '{{ $val }}' ? 'border-brand ring-1 ring-brand bg-brand-soft' : 'border-line hover:border-neutral-400'">
                                     <i data-lucide="{{ $icon }}" class="mt-0.5 size-4 shrink-0"></i>
                                     <span><span class="block text-sm font-medium">{{ $label }}</span><span class="block text-xs text-muted">{{ $desc }}</span></span>
                                 </button>
@@ -114,12 +114,12 @@
 
                             <template x-if="banding">
                                 <div class="mt-3 grid gap-2 sm:grid-cols-2">
-                                    <div class="rounded-lg border bg-paper p-3" :class="banding.hemat === 'perpanjang' ? 'border-ink ring-1 ring-ink' : 'border-line'">
+                                    <div class="rounded-lg border bg-paper p-3" :class="banding.hemat === 'perpanjang' ? 'border-brand ring-1 ring-brand' : 'border-line'">
                                         <p class="text-xs text-muted">Diperpanjang sampai waktu ini</p>
                                         <p class="mt-0.5 text-lg font-semibold tabular-nums" x-text="'+ ' + rupiah(banding.tambahan)"></p>
                                         <p class="text-xs text-muted">tambahan biaya sewa<span x-show="banding.ketDiskon" x-text="' (diskon ' + banding.ketDiskon + ')'"></span></p>
                                     </div>
-                                    <div class="rounded-lg border bg-paper p-3" :class="banding.hemat === 'denda' ? 'border-ink ring-1 ring-ink' : 'border-line'">
+                                    <div class="rounded-lg border bg-paper p-3" :class="banding.hemat === 'denda' ? 'border-brand ring-1 ring-brand' : 'border-line'">
                                         <p class="text-xs text-muted">Tidak diperpanjang, kembali di waktu ini</p>
                                         <p class="mt-0.5 text-lg font-semibold tabular-nums text-danger" x-text="'+ ' + rupiah(banding.denda)"></p>
                                         <p class="text-xs text-muted" x-text="'denda keterlambatan ' + banding.telat"></p>
@@ -137,7 +137,7 @@
             <section class="card">
                 <div class="card-header">
                     <h2 class="card-title flex items-center gap-2.5">
-                        <span class="grid size-6 place-items-center rounded-full bg-ink text-xs text-white">2</span> Pilih mobil
+                        <span class="grid size-6 place-items-center rounded-full bg-brand text-xs text-white">2</span> Pilih mobil
                         <span class="text-xs font-normal text-muted" x-show="validRange" x-text="tersediaCount + ' dari ' + mobils.length + ' tersedia'"></span>
                         <span x-show="memuat" x-cloak><i data-lucide="loader-circle" class="size-4 animate-spin text-muted"></i></span>
                     </h2>
@@ -151,7 +151,7 @@
                         <button type="button" @click="pilihMobil(m)"
                                 class="flex items-center gap-3 rounded-xl border p-2.5 text-left transition"
                                 :class="{
-                                    'border-ink ring-1 ring-ink bg-neutral-50': mobil === m.id,
+                                    'border-brand ring-1 ring-brand bg-brand-soft': mobil === m.id,
                                     'border-line hover:border-neutral-400': mobil !== m.id && !bentrokMobil[m.id],
                                     'border-line bg-neutral-50 opacity-60 hover:opacity-90': mobil !== m.id && bentrokMobil[m.id],
                                 }">
@@ -165,7 +165,7 @@
                                 <span x-show="bentrokMobil[m.id] && kosong[m.id]" class="block text-[11px] leading-4 text-neutral-700" x-text="'Kosong mulai ' + tglLabel(kosong[m.id])"></span>
                             </span>
                             <span class="grid size-5 shrink-0 place-items-center rounded-full border transition"
-                                  :class="mobil === m.id ? 'border-ink bg-ink text-white' : 'border-line'">
+                                  :class="mobil === m.id ? 'border-brand bg-brand text-white' : 'border-line'">
                                 <svg x-show="mobil === m.id" class="size-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6 9 17l-5-5"/></svg>
                             </span>
                         </button>
@@ -190,7 +190,7 @@
                             <p class="mb-2 text-xs font-medium uppercase tracking-wider text-muted">Atau pilih mobil serupa yang kosong</p>
                             <div class="flex flex-wrap gap-2">
                                 <template x-for="a in alternatif" :key="a.id">
-                                    <button type="button" @click="mobil = a.id" class="flex items-center gap-2 rounded-lg border border-line bg-paper py-1.5 pl-1.5 pr-3 text-left text-xs transition hover:border-ink">
+                                    <button type="button" @click="mobil = a.id" class="flex items-center gap-2 rounded-lg border border-line bg-paper py-1.5 pl-1.5 pr-3 text-left text-xs transition hover:border-brand">
                                         <img :src="a.img" alt="" class="h-8 w-11 rounded-md bg-neutral-100 object-cover">
                                         <span>
                                             <span class="block font-medium" x-text="a.merk + ' · ' + a.plat"></span>
@@ -212,7 +212,7 @@
             {{-- 3. Customer --}}
             <section class="card">
                 <div class="card-header">
-                    <h2 class="card-title flex items-center gap-2.5"><span class="grid size-6 place-items-center rounded-full bg-ink text-xs text-white">3</span> Pilih customer</h2>
+                    <h2 class="card-title flex items-center gap-2.5"><span class="grid size-6 place-items-center rounded-full bg-brand text-xs text-white">3</span> Pilih customer</h2>
                     <a href="{{ route('customer.create') }}" class="btn btn-ghost btn-sm"><i data-lucide="plus"></i> Customer baru</a>
                 </div>
                 <div class="p-5" x-data="{ open: false }" @click.outside="open = false">
@@ -277,7 +277,7 @@
                 <div class="relative aspect-[16/9] bg-neutral-100">
                     <template x-if="selectedMobil?.img"><img :src="selectedMobil.img" alt="" class="size-full object-cover"></template>
                     <div x-show="!selectedMobil" class="grid size-full place-items-center text-neutral-300"><i data-lucide="car-front" class="size-10"></i></div>
-                    <span x-show="!edit" class="badge absolute left-3 top-3" :class="modeEfektif === 'booking' ? 'badge-light border-dashed' : 'badge-dark'"
+                    <span x-show="!edit" class="badge absolute left-3 top-3" :class="modeEfektif === 'booking' ? 'badge-warn' : 'badge-info'"
                           x-text="modeEfektif === 'booking' ? 'Booking' : 'Serahkan sekarang'"></span>
                 </div>
                 <div class="p-5">
@@ -409,6 +409,7 @@
                     toast.success('Jadwal digeser', 'Mulai ' + this.tglLabel(mulaiStr) + ', durasi tetap.');
                 },
                 tglLabel(s) {
+                    if (!s) return '';
                     return new Date(s.replace(' ', 'T')).toLocaleString('id-ID', { weekday: 'short', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' });
                 },
                 /** Bandingkan biaya perpanjangan dengan denda bila customer kembali di waktu yang sama tanpa perpanjang. */
@@ -471,7 +472,7 @@
                     this.setDurasi(t.durasi);
                 },
                 badgeProfil(p) {
-                    return { bahaya: 'badge-danger', baik: 'badge-dark' }[p?.nada] ?? 'badge-light';
+                    return { bahaya: 'badge-danger', baik: 'badge-ok' }[p?.nada] ?? 'badge-light';
                 },
                 setDurasi(hari) {
                     const a = this.mulaiDate;

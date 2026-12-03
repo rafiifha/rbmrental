@@ -12,24 +12,25 @@
 @section('content')
     <div class="card">
         <div class="card-header flex-col items-stretch sm:flex-row sm:items-center">
-            <div class="inline-flex self-start rounded-xl border border-line bg-paper p-1 text-sm">
+            <div id="live-tab" data-live-region class="tabs">
                 @foreach (['berjalan' => 'Berjalan', 'booking' => 'Booking', 'terlambat' => 'Terlambat'] as $val => $label)
                     <a href="{{ route('sewa.index', array_filter(['tab' => $val === 'berjalan' ? null : $val, 'search' => $search])) }}"
-                       class="flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-medium transition {{ $tab === $val ? 'bg-ink text-white' : 'text-muted hover:text-ink' }}">
+                       data-live class="tab {{ $tab === $val ? 'active' : '' }}">
                         {{ $label }}
                         @if ($jumlah[$val])
-                            <span class="rounded-md px-1.5 text-[11px] tabular-nums {{ $tab === $val ? 'bg-white/20' : ($val === 'terlambat' ? 'bg-red-50 text-danger' : 'bg-neutral-100') }}">{{ $jumlah[$val] }}</span>
+                            <span class="count {{ $val === 'terlambat' ? 'count-danger' : '' }}">{{ $jumlah[$val] }}</span>
                         @endif
                     </a>
                 @endforeach
             </div>
-            <form method="GET" class="input-group sm:w-80">
+            <form method="GET" action="{{ route('sewa.index') }}" data-live class="input-group sm:w-80">
                 <i data-lucide="search"></i>
-                <input type="hidden" name="tab" value="{{ $tab === 'berjalan' ? '' : $tab }}">
+                <input id="live-nilai-tab" data-live-region type="hidden" name="tab" value="{{ $tab === 'berjalan' ? '' : $tab }}">
                 <input type="search" name="search" value="{{ $search }}" class="input" placeholder="Cari ID, customer, mobil, plat…">
             </form>
         </div>
 
+        <div id="live-hasil" data-live-region>
         <div class="table-wrap">
             <table class="table">
                 <thead>
@@ -45,12 +46,12 @@
                                     @if ($s->belumDiambil())
                                         <span class="badge badge-danger">Lewat {{ $s->mulai()->diffForHumans(null, true) }}, belum diambil</span>
                                     @else
-                                        <span class="badge badge-light border-dashed">Diambil {{ $s->mulai()->diffForHumans() }}</span>
+                                        <span class="badge badge-warn">Diambil {{ $s->mulai()->diffForHumans() }}</span>
                                     @endif
                                 @elseif ($s->terlambat())
                                     <span class="badge badge-danger">Terlambat {{ $s->batasKembali()->diffForHumans(null, true) }}</span>
                                 @else
-                                    <span class="badge badge-light">Kembali {{ $s->batasKembali()->diffForHumans() }}</span>
+                                    <span class="badge badge-info">Kembali {{ $s->batasKembali()->diffForHumans() }}</span>
                                 @endif
                             </div>
                         </td>
@@ -59,7 +60,7 @@
                                 <img src="{{ $s->mobil?->gambarUrl() }}" alt="" class="size-10 rounded-lg border border-line bg-neutral-100 object-cover">
                                 <div>
                                     <p class="font-medium">{{ $s->mobil?->merk ?? '—' }}</p>
-                                    <p class="font-mono text-xs text-muted">{{ $s->mobil?->no_plat }}</p>
+                                    <p class="plate mt-0.5">{{ $s->mobil?->no_plat }}</p>
                                 </div>
                             </div>
                         </td>
@@ -96,32 +97,31 @@
                                 @else
                                     <a href="{{ route('pengembalian.create', $s) }}" class="btn btn-primary btn-sm"><i data-lucide="undo-2"></i> Kembalikan</a>
                                 @endif
-                                <div class="relative" x-data="{ open: false }" @click.outside="open = false">
-                                    <button type="button" @click="open = !open" class="btn btn-ghost btn-icon btn-sm" aria-label="Aksi lain"><i data-lucide="ellipsis"></i></button>
-                                    <div x-cloak x-show="open" x-transition.origin.top.right
-                                         class="absolute right-0 z-10 mt-1 w-48 rounded-xl border border-line bg-paper p-1 text-left shadow-pop">
+                                <div class="relative" x-data="menu" @click.outside="open = false" @keydown.escape="open = false">
+                                    <button type="button" @click="toggle($event)" :aria-expanded="open" class="btn btn-ghost btn-icon btn-sm" aria-label="Aksi lain"><i data-lucide="ellipsis"></i></button>
+                                    <div x-cloak x-show="open" x-ref="panel" class="menu w-56">
                                         @if ($s->isBerjalan())
-                                            <a href="{{ route('sewa.edit', $s) }}#perpanjang" class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">
+                                            <a href="{{ route('sewa.edit', $s) }}#perpanjang" class="menu-item">
                                                 <i data-lucide="calendar-clock" class="size-4 text-muted"></i> Perpanjang sewa
                                             </a>
                                         @endif
-                                        <a href="{{ route('kondisi.show', $s) }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">
+                                        <a href="{{ route('kondisi.show', $s) }}" class="menu-item">
                                             <i data-lucide="camera" class="size-4 text-muted"></i> Foto kondisi
                                         </a>
-                                        <a href="{{ route('sewa.edit', $s) }}" class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">
+                                        <a href="{{ route('sewa.edit', $s) }}" class="menu-item">
                                             <i data-lucide="pencil" class="size-4 text-muted"></i> Ubah
                                         </a>
                                         @if ($s->customer?->email)
                                             <form method="POST" action="{{ route('sewa.email', $s) }}">
                                                 @csrf
-                                                <button class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">
+                                                <button class="menu-item">
                                                     <i data-lucide="send" class="size-4 text-muted"></i>
                                                     {{ $s->isDipesan() ? 'Kirim pengingat ambil' : ($s->terlambat() ? 'Kirim email terlambat' : 'Kirim pengingat kembali') }}
                                                 </button>
                                             </form>
                                         @endif
                                         @if ($wa = \App\Support\WhatsApp::link($s))
-                                            <a href="{{ $wa }}" target="_blank" rel="noopener" class="flex items-center gap-2 rounded-lg px-3 py-2 text-sm hover:bg-neutral-100">
+                                            <a href="{{ $wa }}" target="_blank" rel="noopener" class="menu-item">
                                                 <i data-lucide="message-circle" class="size-4 text-muted"></i> {{ \App\Support\WhatsApp::label($s) }}
                                             </a>
                                         @endif
@@ -150,5 +150,6 @@
             </table>
         </div>
         {{ $sewas->links() }}
+        </div>
     </div>
 @endsection

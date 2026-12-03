@@ -11,12 +11,13 @@
 @section('content')
     <div class="card">
         <div class="card-header">
-            <form method="GET" class="input-group w-full sm:w-80">
+            <form method="GET" action="{{ route('customer.index') }}" data-live class="input-group w-full sm:w-80">
                 <i data-lucide="search"></i>
                 <input type="search" name="search" value="{{ $search }}" class="input" placeholder="Cari nama, telepon, alamat…">
             </form>
-            <span class="hidden text-xs text-muted sm:block">{{ $customers->total() }} customer</span>
+            <span id="live-jumlah" data-live-region class="hidden text-xs text-muted sm:block">{{ $customers->total() }} customer</span>
         </div>
+        <div id="live-hasil" data-live-region>
         <div class="table-wrap">
             <table class="table">
                 <thead>
@@ -27,7 +28,7 @@
                     <tr>
                         <td>
                             <div class="flex items-center gap-3">
-                                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-neutral-100 text-xs font-semibold text-neutral-700">
+                                <span class="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand-dark">
                                     {{ \Illuminate\Support\Str::of($c->nama_customer)->explode(' ')->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join('') }}
                                 </span>
                                 <div>
@@ -54,9 +55,9 @@
                         </td>
                         <td>
                             @if ($c->sewa_aktif_count)
-                                <span class="badge badge-dark">Menyewa</span>
+                                <span class="badge badge-info">Menyewa</span>
                             @else
-                                <span class="badge badge-light">Bebas</span>
+                                <span class="badge badge-ok">Bebas</span>
                             @endif
                         </td>
                         <td>
@@ -77,5 +78,6 @@
             </table>
         </div>
         {{ $customers->links() }}
+        </div>
     </div>
 @endsection

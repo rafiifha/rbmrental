@@ -48,7 +48,7 @@
                                class="input w-24 text-center font-mono" placeholder="1234" aria-label="Nomor">
                         <input x-model="p3" @input="p3 = p3.replace(/[^a-z]/gi, '').toUpperCase()" @blur="cek" maxlength="3"
                                class="input w-20 text-center font-mono uppercase" placeholder="ABC" aria-label="Kode seri">
-                        <span class="ml-2 hidden rounded-lg border-2 border-ink px-3 py-1 font-mono text-sm font-bold tracking-widest sm:inline"
+                        <span class="ml-2 hidden rounded-lg border-2 border-brand px-3 py-1 font-mono text-sm font-bold tracking-widest sm:inline"
                               x-show="plat" x-text="plat"></span>
                     </div>
                     <input type="hidden" name="no_plat" :value="plat">

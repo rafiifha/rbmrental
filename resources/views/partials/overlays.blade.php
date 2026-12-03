@@ -1,14 +1,14 @@
 {{-- ============ Toast ============ --}}
 <div x-data aria-live="polite" class="pointer-events-none fixed inset-x-0 bottom-0 z-[100] flex flex-col items-center gap-2 p-4 sm:items-end sm:p-6">
     <template x-for="t in $store.toasts.items" :key="t.id">
-        <div class="pointer-events-auto relative w-full max-w-sm overflow-hidden rounded-2xl bg-ink text-white shadow-pop ring-1 ring-white/10
+        <div class="pointer-events-auto relative w-full max-w-sm overflow-hidden rounded-2xl bg-pine text-white shadow-pop ring-1 ring-white/10
                     transition-all duration-300 ease-out"
              :class="t.visible ? 'translate-y-0 opacity-100 scale-100' : 'translate-y-3 opacity-0 scale-95'"
              @mouseenter="$store.toasts.pause(t.id)" @mouseleave="$store.toasts.resume(t.id)" role="status">
             <div class="flex items-start gap-3 p-4 pr-11">
                 <span class="mt-0.5 grid size-6 shrink-0 place-items-center rounded-full"
                       :class="{
-                        'bg-white text-ink': t.type === 'success' || t.type === 'info',
+                        'bg-lime text-pine': t.type === 'success' || t.type === 'info',
                         'bg-red-500 text-white': t.type === 'error',
                         'bg-amber-400 text-ink': t.type === 'warning',
                       }">
@@ -19,7 +19,7 @@
                 </span>
                 <div class="min-w-0 flex-1">
                     <p class="text-sm font-medium leading-6" x-text="t.title"></p>
-                    <p x-show="t.message" class="mt-0.5 text-[13px] leading-5 text-neutral-400" x-text="t.message"></p>
+                    <p x-show="t.message" class="mt-0.5 text-[13px] leading-5 text-white/70" x-text="t.message"></p>
                     <template x-if="t.action">
                         <a :href="t.action.url" target="_blank" rel="noopener"
                            class="mt-3 inline-flex h-8 items-center gap-1.5 rounded-lg bg-white px-3 text-xs font-medium text-ink hover:bg-neutral-200">
@@ -51,7 +51,7 @@
          x-effect="$store.confirm.open && $nextTick(() => $refs.confirmBtn.focus())">
         <div class="flex gap-4">
             <span class="grid size-11 shrink-0 place-items-center rounded-full"
-                  :class="$store.confirm.danger ? 'bg-red-50 text-danger' : 'bg-neutral-100 text-ink'">
+                  :class="$store.confirm.danger ? 'bg-red-50 text-danger' : 'bg-brand-soft text-brand'">
                 <span x-show="$store.confirm.danger"><i data-lucide="trash-2" class="size-5"></i></span>
                 <span x-show="!$store.confirm.danger"><i data-lucide="circle-alert" class="size-5"></i></span>
             </span>

@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <title>@yield('title', 'Dashboard') · Rent Wheels</title>
-    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230a0a0a'/><text x='16' y='22' font-size='16' font-family='Arial' font-weight='700' fill='white' text-anchor='middle'>R</text></svg>">
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%230d2a23'/><text x='16' y='22' font-size='16' font-family='Arial' font-weight='700' fill='%23c6f05a' text-anchor='middle'>R</text></svg>">
     @include('partials.flash')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
@@ -32,10 +32,10 @@
 <div x-cloak x-show="nav" x-transition.opacity class="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden" @click="nav = false"></div>
 
 {{-- Sidebar --}}
-<aside class="fixed inset-y-0 left-0 z-50 flex w-64 flex-col bg-ink text-white transition-transform duration-300 lg:translate-x-0"
+<aside class="fixed inset-y-0 left-0 z-50 vt-sidebar flex w-64 flex-col bg-pine text-white transition-transform duration-300 lg:translate-x-0"
        :class="nav ? 'translate-x-0' : '-translate-x-full'">
     <a href="{{ route('dashboard') }}" class="flex h-16 items-center gap-3 px-6">
-        <span class="grid size-8 place-items-center rounded-lg bg-white text-ink"><i data-lucide="car" class="size-[18px]"></i></span>
+        <span class="grid size-8 place-items-center rounded-lg bg-lime text-pine"><i data-lucide="car" class="size-[18px]"></i></span>
         <span class="text-[15px] font-semibold tracking-tight">Rent Wheels</span>
     </a>
 
@@ -48,7 +48,7 @@
                         <i data-lucide="{{ $icon }}"></i>
                         <span class="flex-1">{{ $label }}</span>
                         @if ($route === 'sewa.index' && $sewaAktifCount)
-                            <span class="rounded-md bg-white/10 px-1.5 text-[11px] tabular-nums [.active_&]:bg-ink [.active_&]:text-white">{{ $sewaAktifCount }}</span>
+                            <span class="rounded-md bg-white/12 px-1.5 text-[11px] tabular-nums [.active_&]:bg-pine [.active_&]:text-white">{{ $sewaAktifCount }}</span>
                         @endif
                     </a>
                 @endforeach
@@ -57,28 +57,31 @@
     </nav>
 
     <div class="border-t border-white/10 p-3">
-        <a href="{{ route('sewa.create') }}" class="btn w-full bg-white text-ink hover:bg-neutral-200">
-            <i data-lucide="plus"></i> Sewa Baru
+        <a href="{{ route('sewa.create') }}" class="btn btn-lime w-full">
+            <i data-lucide="plus"></i> Sewa baru
         </a>
     </div>
 </aside>
 
 <div class="lg:pl-64">
     {{-- Topbar --}}
-    <header class="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-paper/80 px-4 backdrop-blur-md sm:px-8">
+    <header class="vt-topbar sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-paper px-4 sm:px-8">
         <button type="button" class="btn btn-ghost btn-icon -ml-2 lg:hidden" @click="nav = true" aria-label="Buka menu">
             <i data-lucide="menu"></i>
         </button>
 
-        <div class="min-w-0 flex-1 truncate text-sm text-muted">
-            <span class="hidden sm:inline">Rent Wheels</span>
-            <span class="hidden sm:inline px-1.5 text-neutral-300">/</span>
-            <span class="font-medium text-ink">@yield('title', 'Dashboard')</span>
+        <div class="min-w-0 flex-1">
+            <button type="button" @click="$dispatch('buka-palette')"
+                    class="flex h-10 w-full max-w-md items-center gap-2.5 rounded-xl bg-neutral-100 px-3.5 text-sm text-muted transition hover:bg-neutral-200/70 focus-visible:outline-2 focus-visible:outline-brand">
+                <i data-lucide="search" class="size-4 shrink-0"></i>
+                <span class="flex-1 truncate text-left">Cari menu, mobil, atau customer</span>
+                <span class="kbd hidden !bg-paper sm:inline">Ctrl K</span>
+            </button>
         </div>
 
         <div class="relative" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
             <button type="button" @click="open = !open" class="flex items-center gap-2.5 rounded-xl py-1.5 pl-1.5 pr-2.5 hover:bg-neutral-100 transition">
-                <span class="grid size-8 place-items-center rounded-full bg-ink text-xs font-semibold text-white">
+                <span class="grid size-8 place-items-center rounded-full bg-brand text-xs font-semibold text-white">
                     {{ \Illuminate\Support\Str::of(auth()->user()->nama_petugas)->explode(' ')->take(2)->map(fn ($w) => mb_substr($w, 0, 1))->join('') }}
                 </span>
                 <span class="hidden text-left sm:block">
@@ -120,6 +123,7 @@
     </main>
 </div>
 
+@include('partials.palette')
 @include('partials.overlays')
 @stack('scripts')
 </body>

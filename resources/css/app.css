@@ -1,27 +1,67 @@
-@import '@fontsource-variable/inter';
+@import '@fontsource-variable/plus-jakarta-sans';
 @import 'tailwindcss';
 
 @source '../**/*.blade.php';
 @source '../**/*.js';
 
 @theme {
-    --font-sans: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
-    --color-ink: #0a0a0a;
+    --font-sans: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+
+    --tracking-tight: -0.012em;
+
+    /* Merek: hijau tua untuk aksi, lime hanya untuk penekanan di atas hijau tua */
+    --color-brand: #0f6b52;
+    --color-brand-dark: #0a523e;
+    --color-brand-soft: #e5f2ec;
+    --color-pine: #0d2a23;
+    --color-lime: #c6f05a;
+
+    /* Status: hijau = tersedia, biru = berjalan, kuning = booking, merah = terlambat */
+    --color-info: #1d4ed8;
+    --color-info-soft: #e8eefd;
+    --color-warn: #9a5406;
+    --color-warn-soft: #fdf1d8;
+    --color-danger: #c8251f;
+
+    --color-ink: #12211c;
     --color-paper: #ffffff;
-    --color-canvas: #fafafa;
-    --color-line: #e5e5e5;
-    --color-muted: #737373;
-    --color-danger: #dc2626;
-    --shadow-soft: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 3px rgb(0 0 0 / 0.06);
-    --shadow-pop: 0 10px 30px -10px rgb(0 0 0 / 0.25), 0 4px 10px -4px rgb(0 0 0 / 0.1);
+    --color-canvas: #f3f6f3;
+    --color-line: #dfe6e1;
+    --color-muted: #5c6c65;
+
+    /* Abu-abu bawaan diberi sedikit rona hijau agar menyatu */
+    --color-neutral-50: #f6f9f7;
+    --color-neutral-100: #edf2ee;
+    --color-neutral-200: #dde5df;
+    --color-neutral-300: #c3cfc7;
+    --color-neutral-400: #8b9a92;
+    --color-neutral-500: #66766e;
+    --color-neutral-600: #4c5b54;
+    --color-neutral-700: #394640;
+    --color-neutral-800: #24302b;
+
+    --shadow-soft: 0 1px 2px rgb(13 42 35 / 0.05);
+    --shadow-lift: 0 8px 20px -10px rgb(13 42 35 / 0.28);
+    --shadow-pop: 0 14px 34px -12px rgb(13 42 35 / 0.32), 0 4px 10px -4px rgb(13 42 35 / 0.12);
+}
+
+/* Perpindahan halaman halus; sidebar & topbar diam di tempat. */
+@view-transition { navigation: auto; }
+::view-transition-old(root), ::view-transition-new(root) { animation-duration: .16s; }
+.vt-sidebar { view-transition-name: sidebar; }
+.vt-topbar { view-transition-name: topbar; }
+
+@media (prefers-reduced-motion: reduce) {
+    @view-transition { navigation: none; }
+    *, ::before, ::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
 [x-cloak] { display: none !important; }
 
 @layer base {
-    html { -webkit-font-smoothing: antialiased; font-feature-settings: 'cv11', 'ss01'; }
-    body { @apply bg-canvas text-ink; }
-    ::selection { @apply bg-ink text-paper; }
+    html { -webkit-font-smoothing: antialiased; }
+    body { @apply bg-canvas text-ink; word-spacing: .06em; }
+    ::selection { @apply bg-lime text-pine; }
     /* Item grid boleh menyusut agar konten panjang (truncate) tidak melebarkan halaman di layar kecil */
     .grid > * { min-width: 0; }
     input[type='date']::-webkit-calendar-picker-indicator,
@@ -37,11 +77,12 @@
     /* Tombol */
     .btn {
         @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 h-10 text-sm font-medium whitespace-nowrap
-               transition duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink
+               transition duration-150 select-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand
                disabled:opacity-50 disabled:pointer-events-none active:scale-[.98];
     }
     .btn svg { @apply size-4 shrink-0; }
-    .btn-primary { @apply bg-ink text-paper hover:bg-neutral-800; }
+    .btn-primary { @apply bg-brand text-paper hover:bg-brand-dark; }
+    .btn-lime { @apply bg-lime text-pine font-semibold hover:bg-[#d5f780] focus-visible:outline-lime; }
     .btn-secondary { @apply border border-line bg-paper text-ink hover:bg-neutral-50 hover:border-neutral-300; }
     .btn-ghost { @apply text-neutral-600 hover:bg-neutral-100 hover:text-ink; }
     .btn-danger { @apply bg-danger text-white hover:bg-red-700; }
@@ -54,10 +95,11 @@
     .error { @apply mt-1.5 text-xs font-medium text-danger; }
     .input {
         @apply block w-full rounded-xl border border-line bg-paper px-3.5 h-10 text-sm text-ink placeholder:text-neutral-400
-               transition focus:border-ink focus:ring-4 focus:ring-neutral-900/5 focus:outline-none
+               transition focus:border-brand focus:ring-4 focus:ring-brand/12 focus:outline-none
                disabled:bg-neutral-50 read-only:bg-neutral-50 read-only:text-neutral-500;
     }
     textarea.input { @apply h-auto py-2.5; }
+    select.input:read-only, input[type='file'].input:read-only { @apply bg-paper text-ink; }
     select.input { @apply appearance-none pr-9 bg-no-repeat bg-[length:16px] bg-[right_.75rem_center];
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' stroke='%23737373' stroke-width='2' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); }
     .input-invalid { @apply border-danger focus:border-danger focus:ring-red-600/10; }
@@ -68,26 +110,49 @@
     /* Tabel */
     .table-wrap { @apply overflow-x-auto; }
     .table { @apply w-full text-sm; }
-    .table thead th { @apply whitespace-nowrap border-b border-line bg-neutral-50/70 px-5 py-3 text-left text-xs font-medium uppercase tracking-wider text-muted; }
-    .table tbody td { @apply border-b border-line/70 px-5 py-3.5 align-middle; }
+    .table thead th { @apply whitespace-nowrap border-b border-line bg-neutral-50/70 px-3 first:pl-5 last:pr-5 py-3 text-left text-xs font-semibold text-muted; }
+    .table tbody td { @apply border-b border-line/70 px-3 first:pl-5 last:pr-5 py-3.5 align-middle; }
     .table tbody tr:last-child td { @apply border-b-0; }
-    .table tbody tr { @apply transition-colors hover:bg-neutral-50/80; }
+    .table tbody tr { @apply transition-colors hover:bg-neutral-50; }
 
     /* Badge */
     .badge { @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap; }
     .badge::before { content: ''; @apply size-1.5 rounded-full bg-current; }
-    .badge-dark { @apply border-ink bg-ink text-paper; }
+    .badge-dark { @apply border-brand bg-brand text-paper; }
+    .badge-ok { @apply border-brand/20 bg-brand-soft text-brand-dark; }
+    .badge-info { @apply border-info/20 bg-info-soft text-info; }
+    .badge-warn { @apply border-warn/25 bg-warn-soft text-warn; }
     .badge-light { @apply border-line bg-paper text-neutral-700; }
     .badge-danger { @apply border-red-200 bg-red-50 text-danger; }
 
     /* Navigasi samping */
     .nav-link {
-        @apply flex items-center gap-3 rounded-xl px-3 h-10 text-sm font-medium text-neutral-400 transition
-               hover:bg-white/5 hover:text-white;
+        @apply flex items-center gap-3 rounded-xl px-3 h-10 text-sm font-medium text-white/70 transition
+               hover:bg-white/8 hover:text-white focus-visible:outline-2 focus-visible:outline-lime;
     }
     .nav-link svg { @apply size-[18px] shrink-0; }
-    .nav-link.active { @apply bg-white text-ink hover:bg-white hover:text-ink; }
-    .nav-section { @apply px-3 pt-5 pb-2 text-[11px] font-semibold uppercase tracking-widest text-neutral-500; }
+    .nav-link.active { @apply bg-lime font-semibold text-pine; }
+    .nav-section { @apply px-3 pt-5 pb-2 text-xs font-medium text-white/45; }
+
+    /* Tab pilihan */
+    .tabs { @apply inline-flex max-w-full self-start overflow-x-auto rounded-xl bg-neutral-100 p-1 text-sm; }
+    .tab { @apply flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-medium text-muted transition hover:text-ink focus-visible:outline-2 focus-visible:outline-brand; }
+    .tab.active { @apply bg-paper text-ink shadow-soft; }
+    .count { @apply rounded-md bg-neutral-200/80 px-1.5 text-[11px] font-semibold tabular-nums text-neutral-700; }
+    .count-danger { @apply bg-danger text-white; }
+
+    /* Pelat nomor */
+    .plate { @apply inline-flex w-fit items-center rounded-[5px] border border-neutral-400 bg-white px-1.5 text-[11px] font-bold leading-[18px] tracking-wide whitespace-nowrap text-ink; }
+    .plate:empty { display: none; }
+
+    /* Menu melayang (posisi diatur Alpine "menu", tidak terpotong tabel) */
+    .menu { @apply fixed z-40 rounded-xl border border-line bg-paper p-1.5 text-left shadow-pop; }
+    .menu-item { @apply flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition hover:bg-neutral-100; }
+    .menu-item svg { @apply size-4 text-muted; }
+
+    /* Area yang sedang dimuat ulang oleh filter langsung */
+    [data-live-region] { transition: opacity .15s; }
+    .live-loading [data-live-region] { opacity: .5; }
 
     /* Lain-lain */
     .stat-value { @apply mt-2 text-2xl font-semibold tracking-tight tabular-nums; }
