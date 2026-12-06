@@ -14,7 +14,18 @@ class Petugas extends Authenticatable
 
     public $timestamps = false;
 
-    protected $fillable = ['id_petugas', 'nama_petugas', 'username', 'password'];
+    public const ADMIN = 'admin';
+
+    public const PETUGAS = 'petugas';
+
+    protected $fillable = ['id_petugas', 'nama_petugas', 'username', 'password', 'peran'];
 
     protected $hidden = ['password'];
+
+    protected $attributes = ['peran' => self::PETUGAS];
+
+    public function isAdmin(): bool
+    {
+        return $this->peran === self::ADMIN;
+    }
 }

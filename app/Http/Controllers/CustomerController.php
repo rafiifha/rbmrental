@@ -98,14 +98,14 @@ class CustomerController extends Controller
     private function validated(Request $request, ?Customer $customer = null): array
     {
         return $request->validate([
-            'nama_customer' => ['required', 'string', 'max:30'],
+            'nama_customer' => ['required', 'string', 'max:100'],
             'gender' => ['required', Rule::in(['Laki-laki', 'Perempuan'])],
             'no_telpon' => [
                 'required', 'regex:/^[0-9]{8,15}$/',
                 Rule::unique('customer', 'no_telpon')->ignore($customer?->id_customer, 'id_customer'),
             ],
             'email' => ['nullable', 'email', 'max:100'],
-            'alamat' => ['required', 'string', 'max:30'],
+            'alamat' => ['required', 'string', 'max:255'],
             'foto_identitas' => [$customer ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'no_telpon.regex' => 'Nomor telepon harus berupa angka (8–15 digit).',

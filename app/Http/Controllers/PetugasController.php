@@ -13,7 +13,7 @@ use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 use Throwable;
 
-/** Pengganti halaman register publik: petugas baru hanya bisa ditambahkan oleh petugas yang sudah login. */
+/** Pengganti halaman register publik: petugas baru hanya bisa ditambahkan oleh admin. */
 class PetugasController extends Controller
 {
     public function index(): View
@@ -21,7 +21,8 @@ class PetugasController extends Controller
         $mailer = config('mail.default');
 
         return view('petugas.index', [
-            'petugas' => Petugas::orderBy('nama_petugas')->get(),
+            'petugas' => Petugas::orderByRaw('peran = ? desc', [Petugas::ADMIN])->orderBy('nama_petugas')->get(),
+            'jumlahAdmin' => Petugas::where('peran', Petugas::ADMIN)->count(),
             'email' => [
                 'mailer' => $mailer,
                 'aktif' => ! in_array($mailer, ['log', 'array'], true),
@@ -54,8 +55,9 @@ class PetugasController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validateWithBag('tambah', [
-            'nama_petugas' => ['required', 'string', 'max:30'],
+            'nama_petugas' => ['required', 'string', 'max:50'],
             'username' => ['required', 'string', 'max:30', 'alpha_dash', Rule::unique('petugas', 'username')],
+            'peran' => ['required', Rule::in([Petugas::ADMIN, Petugas::PETUGAS])],
             'password' => ['required', 'confirmed', Password::min(8)],
         ], [
             'username.unique' => 'Username sudah digunakan.',
@@ -76,9 +78,35 @@ class PetugasController extends Controller
             return back()->with('toast', ['type' => 'error', 'title' => 'Tidak bisa menghapus akun yang sedang dipakai.']);
         }
 
+        if ($this->adminTerakhir($petugas)) {
+            return back()->with('toast', ['type' => 'error', 'title' => 'Minimal harus ada satu admin.']);
+        }
+
         $petugas->delete();
 
         return back()->with('toast', ['type' => 'success', 'title' => 'Petugas '.$petugas->nama_petugas.' dihapus']);
+    }
+
+    public function updatePeran(Request $request, Petugas $petugas): RedirectResponse
+    {
+        $data = $request->validate(['peran' => ['required', Rule::in([Petugas::ADMIN, Petugas::PETUGAS])]]);
+
+        if ($petugas->is($request->user())) {
+            return back()->with('toast', ['type' => 'error', 'title' => 'Tidak bisa mengubah peran akun sendiri.']);
+        }
+
+        if ($data['peran'] !== Petugas::ADMIN && $this->adminTerakhir($petugas)) {
+            return back()->with('toast', ['type' => 'error', 'title' => 'Minimal harus ada satu admin.']);
+        }
+
+        $petugas->update(['peran' => $data['peran']]);
+
+        return back()->with('toast', ['type' => 'success', 'title' => $petugas->nama_petugas.' sekarang '.($petugas->isAdmin() ? 'admin' : 'petugas')]);
+    }
+
+    private function adminTerakhir(Petugas $petugas): bool
+    {
+        return $petugas->isAdmin() && Petugas::where('peran', Petugas::ADMIN)->count() <= 1;
     }
 
     public function editPassword(): View

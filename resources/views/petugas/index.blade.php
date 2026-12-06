@@ -2,14 +2,14 @@
 
 @section('title', 'Petugas')
 @section('heading', 'Petugas')
-@section('subheading', 'Akun yang dapat masuk ke aplikasi.')
+@section('subheading', 'Akun yang dapat masuk ke aplikasi. Admin bisa mengelola petugas, pengaturan email, dan menghapus mobil/customer.')
 
 @section('content')
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="card lg:col-span-2">
             <div class="table-wrap">
                 <table class="table">
-                    <thead><tr><th>Nama</th><th>Username</th><th>Keamanan</th><th></th></tr></thead>
+                    <thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Keamanan</th><th></th></tr></thead>
                     <tbody>
                     @foreach ($petugas as $p)
                         @php($hashed = password_get_info((string) $p->password)['algo'] !== null)
@@ -27,6 +27,20 @@
                             </td>
                             <td class="font-mono text-xs">{{ '@'.$p->username }}</td>
                             <td>
+                                @if ($p->is(auth()->user()) || ($p->isAdmin() && $jumlahAdmin <= 1))
+                                    <span class="badge {{ $p->isAdmin() ? 'badge-dark' : 'badge-light' }}"
+                                          @if ($p->isAdmin() && $jumlahAdmin <= 1) title="Admin terakhir tidak bisa diturunkan" @endif>{{ $p->isAdmin() ? 'Admin' : 'Petugas' }}</span>
+                                @else
+                                    <form method="POST" action="{{ route('petugas.peran', $p) }}">
+                                        @csrf @method('PUT')
+                                        <select name="peran" class="input h-8 w-auto py-0 text-xs" aria-label="Peran {{ $p->nama_petugas }}" onchange="this.form.requestSubmit()">
+                                            <option value="admin" @selected($p->isAdmin())>Admin</option>
+                                            <option value="petugas" @selected(! $p->isAdmin())>Petugas</option>
+                                        </select>
+                                    </form>
+                                @endif
+                            </td>
+                            <td>
                                 @if ($hashed)
                                     <span class="badge badge-light">Password terenkripsi</span>
                                 @else
@@ -34,7 +48,7 @@
                                 @endif
                             </td>
                             <td class="text-right">
-                                @unless ($p->is(auth()->user()))
+                                @unless ($p->is(auth()->user()) || ($p->isAdmin() && $jumlahAdmin <= 1))
                                     <form method="POST" action="{{ route('petugas.destroy', $p) }}" data-danger
                                           data-confirm-title="Hapus {{ $p->nama_petugas }}?" data-confirm="Petugas ini tidak akan bisa masuk lagi.">
                                         @csrf @method('DELETE')
@@ -68,6 +82,14 @@
                         @if ($errors->tambah->has($name))<p class="error">{{ $errors->tambah->first($name) }}</p>@endif
                     </div>
                 @endforeach
+                <div>
+                    <label class="label" for="peran">Peran</label>
+                    <select id="peran" name="peran" class="input {{ $errors->tambah->has('peran') ? 'input-invalid' : '' }}">
+                        <option value="petugas" @selected(old('peran', 'petugas') === 'petugas')>Petugas: operasional harian</option>
+                        <option value="admin" @selected(old('peran') === 'admin')>Admin: akses penuh</option>
+                    </select>
+                    @if ($errors->tambah->has('peran'))<p class="error">{{ $errors->tambah->first('peran') }}</p>@endif
+                </div>
             </div>
             <button class="btn btn-primary mt-6 w-full" data-loading="Menyimpan..."><i data-lucide="plus"></i> Tambah petugas</button>
         </form>

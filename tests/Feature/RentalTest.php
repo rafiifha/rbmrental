@@ -35,6 +35,7 @@ class RentalTest extends TestCase
         $this->withoutVite();
         $this->petugas = Petugas::create([
             'id_petugas' => 1, 'nama_petugas' => 'Admin Satu', 'username' => 'admin', 'password' => Hash::make('rahasia123'),
+            'peran' => Petugas::ADMIN,
         ]);
     }
 
@@ -103,15 +104,15 @@ class RentalTest extends TestCase
         $this->actingAs($this->petugas);
 
         $this->post('/petugas', [
-            'nama_petugas' => 'Baru', 'username' => 'baru', 'password' => 'abcdefgh', 'password_confirmation' => 'abcdefgh',
+            'nama_petugas' => 'Baru', 'username' => 'baru', 'peran' => 'petugas', 'password' => 'abcdefgh', 'password_confirmation' => 'abcdefgh',
         ])->assertSessionHasNoErrors();
         $baru = Petugas::where('username', 'baru')->firstOrFail();
         $this->assertSame(2, $baru->id_petugas);
         $this->assertTrue(Hash::check('abcdefgh', $baru->password));
 
         $this->post('/petugas', [
-            'nama_petugas' => 'X', 'username' => 'baru', 'password' => 'abc', 'password_confirmation' => 'abc',
-        ])->assertSessionHasErrorsIn('tambah', ['username', 'password']);
+            'nama_petugas' => 'X', 'username' => 'baru', 'peran' => 'raja', 'password' => 'abc', 'password_confirmation' => 'abc',
+        ])->assertSessionHasErrorsIn('tambah', ['username', 'peran', 'password']);
 
         $this->delete('/petugas/1')->assertSessionHas('toast');
         $this->assertNotNull(Petugas::find(1)); // tidak bisa hapus diri sendiri
@@ -123,6 +124,80 @@ class RentalTest extends TestCase
         $this->put('/akun/password', ['password_lama' => 'rahasia123', 'password' => 'passwordbaru', 'password_confirmation' => 'passwordbaru'])
             ->assertRedirect('/');
         $this->assertTrue(Hash::check('passwordbaru', $this->petugas->fresh()->password));
+    }
+
+    public function test_petugas_biasa_tidak_bisa_akses_menu_admin(): void
+    {
+        $biasa = Petugas::create(['id_petugas' => 2, 'nama_petugas' => 'Biasa', 'username' => 'biasa', 'password' => Hash::make('rahasia123')]);
+        $this->assertFalse($biasa->isAdmin()); // peran default: petugas
+        $m = $this->mobil();
+        $c = $this->customer();
+
+        $this->actingAs($biasa);
+        $this->get('/petugas')->assertRedirect('/')->assertSessionHas('toast');
+        $this->post('/petugas', ['nama_petugas' => 'X', 'username' => 'x', 'peran' => 'admin', 'password' => 'abcdefgh', 'password_confirmation' => 'abcdefgh']);
+        $this->put('/petugas/1/peran', ['peran' => 'petugas']);
+        $this->delete('/petugas/1');
+        $this->delete("/mobil/{$m->id_mobil}");
+        $this->delete("/customer/{$c->id_customer}");
+        $this->post('/petugas/tes-email', ['tujuan' => 'a@b.c'])->assertSessionHas('toast');
+
+        $this->assertNull(Petugas::where('username', 'x')->first());
+        $this->assertTrue($this->petugas->fresh()->isAdmin());
+        $this->assertNotNull(Mobil::find($m->id_mobil));
+        $this->assertNotNull(Customer::find($c->id_customer));
+
+        // Menu admin dan tombol hapus tidak tampil, tapi pekerjaan harian tetap bisa.
+        $this->get('/mobil')->assertOk()->assertSee('Avanza')->assertDontSee('value="DELETE"', false);
+        $this->get('/customer')->assertOk()->assertSee('Budi 1')->assertDontSee('value="DELETE"', false);
+        $this->actingAs($this->petugas)->get('/mobil')->assertSee('value="DELETE"', false); // admin melihat tombol hapus
+        $this->actingAs($biasa);
+        $this->get('/')->assertOk()->assertDontSee(route('petugas.index'), false);
+        $this->get('/sewa/create')->assertOk();
+        $this->get('/laporan')->assertOk();
+    }
+
+    public function test_ubah_peran_petugas(): void
+    {
+        $this->actingAs($this->petugas);
+        $lain = Petugas::create(['id_petugas' => 2, 'nama_petugas' => 'Lain', 'username' => 'lain', 'password' => Hash::make('rahasia123')]);
+
+        // Satu-satunya admin: tidak bisa menurunkan diri sendiri, dan ditandai di halaman.
+        $this->put('/petugas/1/peran', ['peran' => 'petugas'])->assertSessionHas('toast');
+        $this->assertTrue($this->petugas->fresh()->isAdmin());
+        $this->get('/petugas')->assertOk()->assertSee('Admin terakhir tidak bisa diturunkan');
+
+        $this->put('/petugas/2/peran', ['peran' => 'bos'])->assertSessionHasErrors('peran');
+        $this->put('/petugas/2/peran', ['peran' => 'admin'])->assertSessionHasNoErrors();
+        $this->assertTrue($lain->fresh()->isAdmin());
+
+        // Dengan dua admin, admin lain boleh menurunkan admin pertama.
+        $this->actingAs($lain->fresh())->put('/petugas/1/peran', ['peran' => 'petugas']);
+        $this->assertFalse($this->petugas->fresh()->isAdmin());
+        $this->get('/petugas')->assertOk();
+    }
+
+    public function test_alamat_dan_nama_panjang_bisa_disimpan(): void
+    {
+        $public = sys_get_temp_dir().DIRECTORY_SEPARATOR.'rental_test_public_'.uniqid();
+        $this->app->usePublicPath($public);
+        $alamat = str_repeat('Jl. Raya Cibaduyut Gg. Mawar No. 12, ', 6); // > 200 karakter
+        $nama = 'Muhammad Raffi Ilham Fadhilah Saputra Wijaya Kusuma';
+
+        $this->actingAs($this->petugas)->post('/customer', [
+            'nama_customer' => $nama, 'gender' => 'Laki-laki', 'no_telpon' => '081299990000', 'alamat' => trim($alamat),
+            'foto_identitas' => UploadedFile::fake()->image('ktp.jpg'),
+        ])->assertSessionHasNoErrors();
+
+        $c = Customer::where('no_telpon', '081299990000')->firstOrFail();
+        $this->assertSame(trim($alamat), $c->alamat);
+        $this->assertSame($nama, $c->nama_customer);
+
+        $this->post('/customer', [
+            'nama_customer' => 'X', 'gender' => 'Laki-laki', 'no_telpon' => '081299990001', 'alamat' => str_repeat('a', 256),
+        ])->assertSessionHasErrors('alamat');
+
+        File::deleteDirectory($public);
     }
 
     // ---------------------------------------------------------------- Halaman
@@ -843,7 +918,7 @@ class RentalTest extends TestCase
             ->assertSessionHasErrors(['no_plat', 'gambar']);
         $this->post('/mobil', ['merk' => 'X', 'no_plat' => '1234', 'warna' => 'Merah', 'tahun' => 2020, 'harga' => 100000])
             ->assertSessionHasErrors('no_plat');
-        $this->post('/customer', ['nama_customer' => 'A', 'gender' => 'Lainnya', 'no_telpon' => '08ab', 'alamat' => str_repeat('x', 31)])
+        $this->post('/customer', ['nama_customer' => 'A', 'gender' => 'Lainnya', 'no_telpon' => '08ab', 'alamat' => str_repeat('x', 256)])
             ->assertSessionHasErrors(['gender', 'no_telpon', 'alamat', 'foto_identitas']);
     }
 

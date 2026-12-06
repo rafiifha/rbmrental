@@ -34,7 +34,7 @@
             <div class="grid gap-5 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <label class="label" for="merk">Merk &amp; model</label>
-                    <input id="merk" name="merk" value="{{ old('merk', $mobil->merk) }}" maxlength="30" required
+                    <input id="merk" name="merk" value="{{ old('merk', $mobil->merk) }}" maxlength="50" required
                            class="input @error('merk') input-invalid @enderror" placeholder="Toyota Avanza">
                     @error('merk')<p class="error">{{ $message }}</p>@enderror
                 </div>

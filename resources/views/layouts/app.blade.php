@@ -22,7 +22,7 @@
         ['Data', [
             ['mobil.index', 'mobil.*', 'car-front', 'Mobil'],
             ['customer.index', 'customer.*', 'users', 'Customer'],
-            ['petugas.index', 'petugas.*', 'user-cog', 'Petugas'],
+            ...(auth()->user()->isAdmin() ? [['petugas.index', 'petugas.*', 'user-cog', 'Petugas']] : []),
         ]],
     ];
     $sewaAktifCount = \App\Models\Sewa::memblokir()->count();
@@ -86,7 +86,7 @@
                 </span>
                 <span class="hidden text-left sm:block">
                     <span class="block text-sm font-medium leading-tight">{{ auth()->user()->nama_petugas }}</span>
-                    <span class="block text-xs leading-tight text-muted">{{ '@'.auth()->user()->username }}</span>
+                    <span class="block text-xs leading-tight text-muted">{{ '@'.auth()->user()->username }}{{ auth()->user()->isAdmin() ? ' · Admin' : '' }}</span>
                 </span>
                 <i data-lucide="chevron-down" class="size-4 text-muted"></i>
             </button>

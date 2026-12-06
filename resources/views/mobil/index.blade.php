@@ -108,11 +108,13 @@
                                     </form>
                                 </div>
                                 <a href="{{ route('mobil.edit', $m) }}" class="btn btn-ghost btn-icon btn-sm" title="Ubah" aria-label="Ubah"><i data-lucide="pencil"></i></a>
+                                @if (auth()->user()->isAdmin())
                                 <form method="POST" action="{{ route('mobil.destroy', $m) }}" data-danger data-confirm-title="Hapus {{ $m->merk }}?"
                                       data-confirm="Mobil {{ $m->no_plat }} akan dihapus permanen beserta gambarnya.">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-ghost btn-icon btn-sm hover:!text-danger" title="Hapus" aria-label="Hapus"><i data-lucide="trash-2"></i></button>
                                 </form>
+                                @endif
                             </div>
                         </div>
                         @if ($m->isTersedia())

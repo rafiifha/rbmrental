@@ -47,7 +47,16 @@ class NotaPdf
         };
         $baris = function (string $kiri, string $kanan, bool $tebal = false) use ($pdf, $w) {
             $pdf->SetFont('Helvetica', $tebal ? 'B' : '', 9.5);
-            $pdf->Cell($w * 0.5, 6.5, self::teks($kiri), 0, 0);
+            // Nama panjang dipotong agar tidak menimpa kolom kanan.
+            // (teks() menghasilkan ISO-8859-1: satu byte per huruf, jadi substr aman.)
+            $kiri = self::teks($kiri);
+            if ($pdf->GetStringWidth($kiri) > $w * 0.5 - 2) {
+                while (strlen($kiri) > 1 && $pdf->GetStringWidth($kiri.'...') > $w * 0.5 - 2) {
+                    $kiri = substr($kiri, 0, -1);
+                }
+                $kiri = rtrim($kiri).'...';
+            }
+            $pdf->Cell($w * 0.5, 6.5, $kiri, 0, 0);
             $pdf->Cell($w * 0.5, 6.5, self::teks($kanan), 0, 1, 'R');
         };
         $garis = function () use ($pdf, $w) {

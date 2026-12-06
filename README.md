@@ -25,7 +25,13 @@ Stack tampilan: Blade + Tailwind CSS 4 + Alpine.js + ikon Lucide + font Plus Jak
 | Laporan | Semua transaksi, filter status/tanggal, ringkasan, unduh CSV (Excel), nota PDF. |
 | Mobil | Grid armada + foto, filter status, tambah/ubah/hapus. |
 | Customer | Data penyewa + foto identitas. |
-| Petugas | Tambah/hapus akun petugas. Pendaftaran publik ditutup. Ganti password lewat menu akun. |
+| Petugas | *(khusus admin)* Tambah/hapus akun, atur peran, pengaturan email. Pendaftaran publik ditutup. Ganti password lewat menu akun. |
+
+### Peran
+
+- **Admin**: semua menu, termasuk Petugas, pengaturan email, dan menghapus mobil/customer.
+- **Petugas**: operasional harian (sewa, kalender, laporan, tambah/ubah mobil dan customer), tanpa menu Petugas dan tanpa tombol hapus.
+- Akun yang sudah ada sebelum fitur peran otomatis menjadi admin. Peran tidak bisa diubah untuk akun sendiri, dan minimal selalu ada satu admin.
 
 ## Aturan bisnis (`config/rental.php`, bisa diubah lewat `.env`)
 

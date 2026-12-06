@@ -63,11 +63,13 @@
                         <td>
                             <div class="flex justify-end gap-1">
                                 <a href="{{ route('customer.edit', $c) }}" class="btn btn-ghost btn-icon btn-sm" title="Ubah" aria-label="Ubah"><i data-lucide="pencil"></i></a>
+                                @if (auth()->user()->isAdmin())
                                 <form method="POST" action="{{ route('customer.destroy', $c) }}" data-danger
                                       data-confirm-title="Hapus {{ $c->nama_customer }}?" data-confirm="Data customer dan foto identitasnya akan dihapus permanen.">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-ghost btn-icon btn-sm hover:!text-danger" title="Hapus" aria-label="Hapus"><i data-lucide="trash-2"></i></button>
                                 </form>
+                                @endif
                             </div>
                         </td>
                     </tr>

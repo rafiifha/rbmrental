@@ -23,11 +23,11 @@ Route::middleware('auth')->group(function () {
     Route::get('/', DashboardController::class)->name('dashboard');
 
     Route::get('customer/cek-telpon', [CustomerController::class, 'cekTelpon'])->name('customer.cek-telpon');
-    Route::resource('customer', CustomerController::class)->except('show');
+    Route::resource('customer', CustomerController::class)->except('show', 'destroy');
 
     Route::get('mobil/cek-plat', [MobilController::class, 'cekPlat'])->name('mobil.cek-plat');
     Route::post('mobil/{mobil}/servis', [MobilController::class, 'servis'])->name('mobil.servis');
-    Route::resource('mobil', MobilController::class)->except('show')->parameters(['mobil' => 'mobil']);
+    Route::resource('mobil', MobilController::class)->except('show', 'destroy')->parameters(['mobil' => 'mobil']);
 
     Route::get('sewa/ketersediaan', [SewaController::class, 'ketersediaan'])->name('sewa.ketersediaan');
     Route::resource('sewa', SewaController::class)->except('show')->parameters(['sewa' => 'sewa']);
@@ -45,10 +45,17 @@ Route::middleware('auth')->group(function () {
     Route::get('laporan/csv', [LaporanController::class, 'csv'])->name('laporan.csv');
     Route::get('laporan/{sewa}/nota', [LaporanController::class, 'pdf'])->name('laporan.pdf');
 
-    Route::get('petugas', [PetugasController::class, 'index'])->name('petugas.index');
-    Route::post('petugas', [PetugasController::class, 'store'])->name('petugas.store');
-    Route::delete('petugas/{petugas}', [PetugasController::class, 'destroy'])->name('petugas.destroy');
     Route::get('akun/password', [PetugasController::class, 'editPassword'])->name('password.edit');
     Route::put('akun/password', [PetugasController::class, 'updatePassword'])->name('password.update');
-    Route::post('petugas/tes-email', [PetugasController::class, 'tesEmail'])->name('petugas.tes-email')->middleware('throttle:5,1');
+
+    // Khusus admin: kelola petugas, pengaturan email, dan hapus data master.
+    Route::middleware('admin')->group(function () {
+        Route::get('petugas', [PetugasController::class, 'index'])->name('petugas.index');
+        Route::post('petugas', [PetugasController::class, 'store'])->name('petugas.store');
+        Route::put('petugas/{petugas}/peran', [PetugasController::class, 'updatePeran'])->name('petugas.peran');
+        Route::delete('petugas/{petugas}', [PetugasController::class, 'destroy'])->name('petugas.destroy');
+        Route::post('petugas/tes-email', [PetugasController::class, 'tesEmail'])->name('petugas.tes-email')->middleware('throttle:5,1');
+        Route::delete('customer/{customer}', [CustomerController::class, 'destroy'])->name('customer.destroy');
+        Route::delete('mobil/{mobil}', [MobilController::class, 'destroy'])->name('mobil.destroy');
+    });
 });

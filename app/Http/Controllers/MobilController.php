@@ -131,7 +131,7 @@ class MobilController extends Controller
         $tahunIni = (int) date('Y');
 
         return $request->validate([
-            'merk' => ['required', 'string', 'max:30'],
+            'merk' => ['required', 'string', 'max:50'],
             'no_plat' => [
                 'required', 'max:11', 'regex:/^[A-Z]{1,2} [0-9]{1,4}( [A-Z]{1,3})?$/',
                 Rule::unique('mobil', 'no_plat')->ignore($mobil?->id_mobil, 'id_mobil'),

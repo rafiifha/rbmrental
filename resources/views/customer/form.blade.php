@@ -28,7 +28,7 @@
             <div class="grid gap-5 sm:grid-cols-2">
                 <div class="sm:col-span-2">
                     <label class="label" for="nama_customer">Nama lengkap</label>
-                    <input id="nama_customer" name="nama_customer" value="{{ old('nama_customer', $customer->nama_customer) }}" maxlength="30" required
+                    <input id="nama_customer" name="nama_customer" value="{{ old('nama_customer', $customer->nama_customer) }}" maxlength="100" required
                            class="input @error('nama_customer') input-invalid @enderror" placeholder="Nama sesuai KTP">
                     @error('nama_customer')<p class="error">{{ $message }}</p>@enderror
                 </div>
@@ -73,9 +73,9 @@
                 <div class="sm:col-span-2">
                     <div class="flex items-center justify-between">
                         <label class="label" for="alamat">Alamat</label>
-                        <span class="text-xs tabular-nums" :class="alamat.length > 27 ? 'text-ink font-medium' : 'text-muted'" x-text="alamat.length + '/30'"></span>
+                        <span class="text-xs tabular-nums" :class="alamat.length > 230 ? 'text-ink font-medium' : 'text-muted'" x-text="alamat.length + '/255'"></span>
                     </div>
-                    <textarea id="alamat" name="alamat" rows="2" maxlength="30" required x-model="alamat"
+                    <textarea id="alamat" name="alamat" rows="3" maxlength="255" required x-model="alamat"
                               class="input @error('alamat') input-invalid @enderror" placeholder="Jl. Contoh No. 1, Bandung"></textarea>
                     @error('alamat')<p class="error">{{ $message }}</p>@enderror
                 </div>
