@@ -16,6 +16,7 @@ use Carbon\Carbon;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -88,11 +89,12 @@ class SewaController extends Controller
             $this->pastikanTersedia($data);
 
             $biaya = $this->biaya($data, $mobil->harga, (int) $data['id_customer']);
-            $this->pastikanDp($data, $biaya);
+            $bayar = $this->pembayaran($data, $biaya, 0);
 
             $sewa = Sewa::create([
-                ...$data,
+                ...Arr::except($data, 'bayar_awal'),
                 ...$biaya,
+                'dp' => $bayar['dp'],
                 'id_sewa' => Sewa::nextId(),
                 'status' => $booking ? Sewa::DIPESAN : Sewa::TIDAK_SELESAI,
             ]);
@@ -101,12 +103,14 @@ class SewaController extends Controller
                 $mobil->update(['status' => Mobil::DISEWA]);
             }
 
-            return $sewa;
+            return [$sewa, $bayar];
         });
+        [$sewa, $bayar] = $sewa;
 
         Aktivitas::catat($booking ? 'booking_buat' : 'sewa_buat', $sewa, self::ringkas($sewa->load(['mobil', 'customer'])), [
             'Mulai' => $sewa->mulai()->format('d/m/Y H:i'), 'Kembali' => $sewa->batasKembali()->format('d/m/Y H:i'),
-            'Biaya' => Aktivitas::rp($sewa->subtotal), ...($sewa->dp > 0 ? ['DP' => Aktivitas::rp($sewa->dp)] : []),
+            'Biaya' => Aktivitas::rp($sewa->subtotal), 'Dibayar' => Aktivitas::rp($sewa->dp),
+            ...($bayar['kembalian'] > 0 ? ['Kembalian' => Aktivitas::rp($bayar['kembalian'])] : []),
         ]);
 
         $email = $booking ? Pengingat::kirim($sewa, PengingatEmail::KONFIRMASI) : null;
@@ -116,8 +120,8 @@ class SewaController extends Controller
             'title' => $booking ? 'Booking '.$sewa->id_sewa.' tersimpan' : 'Sewa '.$sewa->id_sewa.' dimulai',
             'message' => ($booking ? 'Diambil '.$sewa->mulai()->translatedFormat('l, d M H:i').' · ' : '')
                 .$sewa->durasi_hari.' hari · Rp '.number_format($sewa->subtotal, 0, ',', '.')
-                .($sewa->diskon > 0 ? ' (diskon '.$sewa->ket_diskon.')' : '')
-                .($sewa->dp > 0 ? ' · DP Rp '.number_format($sewa->dp, 0, ',', '.') : '')
+                .($sewa->diskon > 0 ? ' (diskon '.$sewa->ket_diskon.')' : '').' lunas'
+                .($bayar['kembalian'] > 0 ? ' · Kembalian Rp '.number_format($bayar['kembalian'], 0, ',', '.') : '')
                 .self::keteranganEmail($email, $sewa),
             ...($booking ? [] : ['action' => ['label' => 'Foto kondisi', 'url' => route('kondisi.show', $sewa)], 'duration' => 10000]),
         ]);
@@ -150,7 +154,7 @@ class SewaController extends Controller
         }
         $sebelum = self::jejak($sewa->load(['mobil', 'customer']));
 
-        DB::transaction(function () use ($data, $sewa) {
+        $bayar = DB::transaction(function () use ($data, $sewa) {
             $baru = Mobil::lockForUpdate()->findOrFail($data['id_mobil']);
             $this->pastikanTersedia($data, $sewa->id_sewa);
 
@@ -161,18 +165,30 @@ class SewaController extends Controller
             }
 
             $biaya = $this->biaya($data, $gantiMobil ? $baru->harga : $sewa->harga, (int) $data['id_customer']);
-            $this->pastikanDp($data, $biaya);
-            $sewa->update([...$data, ...$biaya]);
+            $bayar = $this->pembayaran($data, $biaya, (int) $sewa->dp);
+            $sewa->update([...Arr::except($data, 'bayar_awal'), ...$biaya, 'dp' => $bayar['dp']]);
+
+            return $bayar;
         });
 
         $sewa->refresh()->load(['mobil', 'customer']);
         if ($beda = Aktivitas::beda($sebelum, self::jejak($sewa), array_combine(array_keys($sebelum), array_keys($sebelum)))) {
-            Aktivitas::catat('sewa_ubah', $sewa, $sewa->id_sewa.' diubah: '.implode(', ', array_keys($beda)), $beda);
+            Aktivitas::catat('sewa_ubah', $sewa, $sewa->id_sewa.' diubah: '.implode(', ', array_keys($beda)), [
+                ...$beda,
+                ...($bayar['tambahan'] > 0 ? ['Tambahan dibayar' => Aktivitas::rp($bayar['tambahan'])] : []),
+                ...($bayar['dikembalikan'] > 0 ? ['Dikembalikan ke customer' => Aktivitas::rp($bayar['dikembalikan'])] : []),
+            ]);
         }
 
+        $rp = fn ($n) => 'Rp '.number_format($n, 0, ',', '.');
+
         return redirect()->route('sewa.index', ['tab' => $sewa->isDipesan() ? 'booking' : null])
-            ->with('toast', ['type' => 'success', 'title' => $sewa->id_sewa.' diperbarui',
-                'message' => 'Kembali '.$sewa->batasKembali()->translatedFormat('D, d M H:i').' · '.$sewa->durasi_hari.' hari · Rp '.number_format($sewa->subtotal, 0, ',', '.')]);
+            ->with('toast', ['type' => $bayar['dikembalikan'] > 0 ? 'warning' : 'success', 'title' => $sewa->id_sewa.' diperbarui',
+                'message' => 'Kembali '.$sewa->batasKembali()->translatedFormat('D, d M H:i').' · '.$sewa->durasi_hari.' hari · '.$rp($sewa->subtotal)
+                    .($bayar['tambahan'] > 0 ? ' · Tambahan '.$rp($bayar['tambahan']).' diterima' : '')
+                    .($bayar['kembalian'] > 0 ? ' · Kembalian '.$rp($bayar['kembalian']) : '')
+                    .($bayar['dikembalikan'] > 0 ? ' · Kembalikan kelebihan '.$rp($bayar['dikembalikan']).' ke customer' : ''),
+                ...($bayar['dikembalikan'] > 0 ? ['duration' => 10000] : [])]);
     }
 
     /** Booking -> berjalan: mobil diserahkan ke customer. */
@@ -226,11 +242,11 @@ class SewaController extends Controller
             $sewa->update(['status' => Sewa::BATAL]);
         });
 
-        Aktivitas::catat('sewa_batal', $sewa, self::ringkas($sewa), $sewa->dp > 0 ? ['DP tercatat' => Aktivitas::rp($sewa->dp)] : []);
+        Aktivitas::catat('sewa_batal', $sewa, self::ringkas($sewa), $sewa->dp > 0 ? ['Sudah dibayar' => Aktivitas::rp($sewa->dp)] : []);
 
         return back()->with('toast', ['type' => 'info', 'title' => $sewa->id_sewa.' dibatalkan',
             'message' => 'Tetap tercatat di Laporan dengan status Batal.'
-                .($sewa->dp > 0 ? ' DP Rp '.number_format($sewa->dp, 0, ',', '.').' tercatat; kembalikan ke customer bila perlu.' : ''),
+                .($sewa->dp > 0 ? ' Customer sudah membayar Rp '.number_format($sewa->dp, 0, ',', '.').'; kembalikan bila perlu.' : ''),
             ...($sewa->dp > 0 ? ['duration' => 10000] : [])]);
     }
 
@@ -376,7 +392,7 @@ class SewaController extends Controller
             'jam_sewa' => ['required', 'date_format:H:i'],
             'tgl_kembali' => ['required', 'date', 'after_or_equal:tlg_sewa'],
             'jam_kembali' => ['required', 'date_format:H:i'],
-            'dp' => ['nullable', 'integer', 'min:0'],
+            'bayar_awal' => ['nullable', 'integer', 'min:0'],
         ], [
             'id_mobil.required' => 'Pilih mobil terlebih dahulu.',
             'id_customer.required' => 'Pilih customer terlebih dahulu.',
@@ -386,8 +402,6 @@ class SewaController extends Controller
         if ($data['tlg_sewa'] === $data['tgl_kembali'] && $data['jam_kembali'] <= $data['jam_sewa']) {
             throw ValidationException::withMessages(['jam_kembali' => 'Waktu kembali harus setelah waktu sewa.']);
         }
-
-        $data['dp'] = (int) ($data['dp'] ?? 0);
 
         return $data;
     }
@@ -407,7 +421,7 @@ class SewaController extends Controller
             'Mulai' => $sewa->mulai()->format('d/m/Y H:i'),
             'Kembali' => $sewa->batasKembali()->format('d/m/Y H:i'),
             'Biaya' => Aktivitas::rp($sewa->subtotal),
-            'DP' => Aktivitas::rp($sewa->dp),
+            'Dibayar' => Aktivitas::rp($sewa->dp),
         ];
     }
 
@@ -421,12 +435,33 @@ class SewaController extends Controller
         }
     }
 
-    private function pastikanDp(array $data, array $biaya): void
+    /**
+     * Biaya sewa dibayar lunas di muka. Saat diubah, kekurangan ditagih saat itu juga
+     * dan kelebihan (sewa dipersingkat) dikembalikan ke customer.
+     *
+     * @param  int  $sudah  yang sudah dibayar sebelumnya
+     * @return array{dp: int, tambahan: int, kembalian: int, dikembalikan: int}
+     */
+    private function pembayaran(array $data, array $biaya, int $sudah): array
     {
-        if ($data['dp'] > $biaya['subtotal']) {
+        $biayaSewa = (int) round($biaya['subtotal']);
+        $kurang = max(0, $biayaSewa - $sudah);
+        $diterima = (int) ($data['bayar_awal'] ?? 0);
+
+        if ($kurang > 0 && $diterima < $kurang) {
+            $rp = 'Rp '.number_format($kurang, 0, ',', '.');
             throw ValidationException::withMessages([
-                'dp' => 'DP tidak boleh melebihi biaya sewa Rp '.number_format($biaya['subtotal'], 0, ',', '.').'.',
+                'bayar_awal' => $sudah > 0
+                    ? "Biaya sewa naik. Terima tambahan pembayaran {$rp} terlebih dahulu."
+                    : "Biaya sewa {$rp} harus dibayar lunas di awal.",
             ]);
         }
+
+        return [
+            'dp' => $biayaSewa,
+            'tambahan' => $kurang,
+            'kembalian' => $kurang > 0 ? $diterima - $kurang : 0,
+            'dikembalikan' => max(0, $sudah - $biayaSewa),
+        ];
     }
 }

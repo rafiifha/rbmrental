@@ -37,7 +37,7 @@ class LaporanController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
             fputcsv($out, ['ID Sewa', 'Customer', 'Mobil', 'No Plat', 'Tgl Sewa', 'Batas Kembali', 'Dikembalikan',
-                'Durasi (hari)', 'Harga/hari', 'Biaya Sewa', 'Denda', 'Biaya Kerusakan', 'Total', 'DP', 'Status Bayar', 'Status'], ';');
+                'Durasi (hari)', 'Harga/hari', 'Biaya Sewa', 'Denda', 'Biaya Kerusakan', 'Total', 'Dibayar di Muka', 'Status Bayar', 'Status'], ';');
             foreach ($rows as $s) {
                 fputcsv($out, [
                     $s->id_sewa, $s->customer->nama_customer ?? '', $s->mobil->merk ?? '', $s->mobil->no_plat ?? '',

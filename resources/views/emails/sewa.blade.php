@@ -114,12 +114,17 @@
                 </table>
                 @if ($jenis === P::NOTA && ($sewa->bayar > 0 || $sewa->dp > 0))
                     <p style="margin:10px 0 0;font-size:13px;color:#737373;text-align:right;">
-                        @if ($sewa->dp > 0)DP {{ $rp($sewa->dp) }} · @endif
-                        Dibayar {{ $rp($sewa->bayar) }} · Kembalian {{ $rp($sewa->uang_kembali) }}
+                        @if ($sewa->dp > 0)Dibayar di muka {{ $rp($sewa->dp) }}@endif
+                        @if ($sewa->bayar > 0){{ $sewa->dp > 0 ? ' · ' : '' }}Dibayar saat kembali {{ $rp($sewa->bayar) }} · Kembalian {{ $rp($sewa->uang_kembali) }}@endif
                     </p>
                 @elseif ($jenis !== P::NOTA && $sewa->dp > 0)
                     <p style="margin:10px 0 0;font-size:13px;color:#737373;text-align:right;">
-                        Uang muka diterima {{ $rp($sewa->dp) }} · Sisa {{ $rp(max(0, $sewa->biayaSewa() + ($jenis === P::TERLAMBAT ? ($estimasiDenda['denda'] ?? 0) : 0) - $sewa->dp)) }} dibayar saat pengembalian
+                        @php $sisaEmail = max(0, $sewa->biayaSewa() + ($jenis === P::TERLAMBAT ? ($estimasiDenda['denda'] ?? 0) : 0) - $sewa->dp); @endphp
+                        @if ($sewa->lunasDiMuka())
+                            Biaya sewa sudah lunas ({{ $rp($sewa->dp) }}){{ $sisaEmail > 0 ? '. Denda '.$rp($sisaEmail).' dibayar saat pengembalian.' : '.' }}
+                        @else
+                            Sudah dibayar {{ $rp($sewa->dp) }} · Sisa {{ $rp($sisaEmail) }} dibayar saat pengembalian
+                        @endif
                     </p>
                 @endif
             </td></tr>

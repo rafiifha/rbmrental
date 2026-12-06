@@ -190,13 +190,22 @@ class Sewa extends Model
         return $this->biayaSewa() + (float) $this->denda + (float) $this->biaya_kerusakan;
     }
 
-    /** Yang masih harus dibayar setelah dikurangi DP. */
+    /**
+     * Kolom `dp` menyimpan uang yang dibayar di muka (saat sewa/booking dibuat atau diubah).
+     * Sejak pembayaran di awal, nilainya = biaya sewa; transaksi lama bisa 0 atau sebagian.
+     */
+    public function lunasDiMuka(): bool
+    {
+        return (int) $this->dp > 0 && (int) $this->dp >= $this->biayaSewa();
+    }
+
+    /** Yang masih harus dibayar (saat kembali: denda/kerusakan, atau kekurangan transaksi lama). */
     public function sisaTagihan(): float
     {
         return max(0, $this->total() - (int) $this->dp);
     }
 
-    /** Uang yang sudah diterima dari customer (DP + pembayaran saat kembali, tanpa kembalian). */
+    /** Uang yang sudah diterima dari customer (di muka + saat kembali, tanpa kembalian). */
     public function totalDibayar(): float
     {
         return (int) $this->dp + max(0, (float) $this->bayar - (float) $this->uang_kembali);
@@ -205,7 +214,7 @@ class Sewa extends Model
     public function statusBayar(): string
     {
         return match (true) {
-            $this->isSelesai() => 'Lunas',
+            $this->isSelesai(), $this->lunasDiMuka() => 'Lunas',
             (int) $this->dp > 0 => 'DP',
             default => 'Belum bayar',
         };

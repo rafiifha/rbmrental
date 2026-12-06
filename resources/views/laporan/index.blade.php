@@ -104,10 +104,12 @@
                             @if ($s->denda + $s->biaya_kerusakan > 0)
                                 <p class="hidden text-xs text-danger md:max-[90rem]:block">+ denda {{ $rp($s->denda + $s->biaya_kerusakan) }}</p>
                             @endif
-                            @if ($s->dp > 0 && ! $s->isSelesai())
-                                <p class="text-xs {{ $s->isBatal() ? 'text-warn' : 'text-muted' }}">DP {{ $rp($s->dp) }}</p>
+                            @if ($s->dp > 0 && $s->isBatal())
+                                <p class="text-xs text-warn">sudah dibayar {{ $rp($s->dp) }}</p>
+                            @elseif ($s->dp > 0 && ! $s->isSelesai())
+                                <p class="text-xs text-muted">{{ $s->lunasDiMuka() ? 'lunas di muka' : 'DP '.$rp($s->dp) }}</p>
                             @elseif ($s->dp > 0)
-                                <p class="text-xs text-muted">termasuk DP {{ $rp($s->dp) }}</p>
+                                <p class="text-xs text-muted">dibayar di muka {{ $rp($s->dp) }}</p>
                             @endif
                         </td>
                         <td class="max-md:order-4 max-md:text-right">

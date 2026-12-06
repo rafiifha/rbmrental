@@ -62,7 +62,9 @@ class RentalTest extends TestCase
         return [
             'id_mobil' => $m->id_mobil, 'id_customer' => $c->id_customer,
             'tlg_sewa' => '2026-12-01', 'jam_sewa' => '10:00',
-            'tgl_kembali' => '2026-12-03', 'jam_kembali' => '10:00', ...$override,
+            'tgl_kembali' => '2026-12-03', 'jam_kembali' => '10:00',
+            'bayar_awal' => 10000000, // biaya sewa dibayar di muka (kembalian dicatat di toast)
+            ...$override,
         ];
     }
 
@@ -265,9 +267,10 @@ class RentalTest extends TestCase
         $this->post('/sewa', $this->sewaPayload($m, $this->customer(2)))->assertSessionHasErrors('id_mobil');
         $this->post('/sewa', $this->sewaPayload($this->mobil(['no_plat' => 'D 5555 XY']), $c))->assertSessionHasErrors('id_customer');
 
-        // Terlambat 1 hari 2 jam 30 menit => 1x harga + 3 jam x 10%
+        // Terlambat 1 hari 2 jam 30 menit => 1x harga + 3 jam x 10%. Biaya sewa sudah lunas di muka, jadi yang ditagih hanya denda.
+        $this->assertSame(600000, $sewa->dp);
         $this->post("/sewa/{$sewa->id_sewa}/kembali", [
-            'tgl_pengembalian' => '2026-12-04', 'jam_pengembalian' => '12:30', 'bayar' => 1000000,
+            'tgl_pengembalian' => '2026-12-04', 'jam_pengembalian' => '12:30', 'bayar' => 400000,
         ])->assertRedirect('/sewa')->assertSessionHasNoErrors()->assertSessionHas('toast.action.url');
 
         $sewa->refresh();
@@ -283,7 +286,8 @@ class RentalTest extends TestCase
     {
         $sewa = $this->buatSewa();
 
-        $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '09:00', 'bayar' => 1000])
+        // Telat 2 jam: denda 60rb, dibayar 1rb ditolak.
+        $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '12:00', 'bayar' => 1000])
             ->assertSessionHasErrors('bayar');
         $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-01', 'jam_pengembalian' => '08:00'])
             ->assertSessionHasErrors('jam_pengembalian');
@@ -292,7 +296,7 @@ class RentalTest extends TestCase
         $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '10:20'])
             ->assertSessionHasNoErrors();
         $this->assertEquals(0, $sewa->fresh()->denda);      // masih dalam toleransi
-        $this->assertEquals(600000, $sewa->fresh()->bayar); // uang pas
+        $this->assertEquals(0, $sewa->fresh()->bayar); // sudah lunas di muka, tidak ada tagihan tambahan
 
         $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-09', 'jam_pengembalian' => '10:00'])
             ->assertSessionHasErrors('tgl_pengembalian');
@@ -302,7 +306,7 @@ class RentalTest extends TestCase
     public function test_sewa_data_lama_tanpa_subtotal_dihitung_1x_harga(): void
     {
         $sewa = $this->buatSewa();
-        $sewa->forceFill(['subtotal' => null, 'durasi_hari' => null])->save();
+        $sewa->forceFill(['subtotal' => null, 'durasi_hari' => null, 'dp' => 0])->save(); // transaksi lama: dibayar saat kembali
 
         $this->assertEquals(300000, $sewa->fresh()->biayaSewa());
         $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '10:00']);
@@ -374,6 +378,7 @@ class RentalTest extends TestCase
             'id_mobil' => $m->id_mobil, 'id_customer' => $c->id_customer, 'mode' => 'booking',
             'tlg_sewa' => $mulai->format('Y-m-d'), 'jam_sewa' => $jam,
             'tgl_kembali' => $selesai->format('Y-m-d'), 'jam_kembali' => $jam,
+            'bayar_awal' => 10000000,
         ];
     }
 
@@ -689,8 +694,8 @@ class RentalTest extends TestCase
             $kembali = ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '10:00'];
             $this->post("/sewa/{$sewa->id_sewa}/kembali", [...$kembali, 'biaya_kerusakan' => 250000])->assertSessionHasErrors('catatan_kembali');
 
-            // Pengembalian dengan foto + kerusakan: total = 600.000 + 250.000, dibayar kurang ditolak.
-            $this->post("/sewa/{$sewa->id_sewa}/kembali", [...$kembali, 'biaya_kerusakan' => 250000, 'catatan_kembali' => 'Bumper belakang penyok', 'bayar' => 600000])
+            // Pengembalian dengan foto + kerusakan: sewa 600.000 lunas di muka, tagihan tambahan 250.000; dibayar kurang ditolak.
+            $this->post("/sewa/{$sewa->id_sewa}/kembali", [...$kembali, 'biaya_kerusakan' => 250000, 'catatan_kembali' => 'Bumper belakang penyok', 'bayar' => 200000])
                 ->assertSessionHasErrors('bayar');
             $this->post("/sewa/{$sewa->id_sewa}/kembali", [...$kembali, 'biaya_kerusakan' => 250000, 'catatan_kembali' => 'Bumper belakang penyok',
                 'foto' => [UploadedFile::fake()->image('belakang.jpg', 1200, 900)]])->assertSessionHasNoErrors();
@@ -843,7 +848,7 @@ class RentalTest extends TestCase
         $payload = [
             'id_mobil' => $m->id_mobil, 'id_customer' => $c->id_customer,
             'tlg_sewa' => now()->format('Y-m-d'), 'jam_sewa' => '08:00',
-            'tgl_kembali' => now()->format('Y-m-d'), 'jam_kembali' => '10:00',
+            'tgl_kembali' => now()->format('Y-m-d'), 'jam_kembali' => '10:00', 'bayar_awal' => 10000000,
         ];
         $sewa = $this->buatSewa($m, $c, $payload);
 
@@ -982,63 +987,78 @@ class RentalTest extends TestCase
         $this->get('/laporan?status=Selesai')->assertSee('Rp 600.000');
     }
 
-    public function test_dp_dikurangkan_dari_tagihan_saat_pengembalian(): void
+    public function test_biaya_sewa_wajib_dibayar_lunas_di_muka(): void
     {
         $m = $this->mobil();
         $c = $this->customer();
-        $sewa = $this->buatSewa($m, $c, ['dp' => 200000]);
-        $this->assertSame(200000, $sewa->dp);
-        $this->assertSame('DP', $sewa->statusBayar());
-        $this->get('/sewa')->assertSee('DP 200.000');
+        $this->actingAs($this->petugas);
 
-        // DP tidak boleh melebihi biaya sewa (2 hari x 300rb = 600rb).
-        $this->post('/sewa', $this->sewaPayload($this->mobil(['no_plat' => 'B 2 C']), $this->customer(2), ['dp' => 700000]))
-            ->assertSessionHasErrors('dp');
-        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['dp' => 600001]))->assertSessionHasErrors('dp');
+        // Tanpa bayar / kurang dari biaya sewa (2 hari x 300rb = 600rb) ditolak.
+        $this->post('/sewa', $this->sewaPayload($m, $c, ['bayar_awal' => null]))->assertSessionHasErrors('bayar_awal');
+        $this->post('/sewa', $this->sewaPayload($m, $c, ['bayar_awal' => 500000]))->assertSessionHasErrors('bayar_awal');
+        $this->assertSame(0, Sewa::count());
 
-        // DP bisa ditambah lewat ubah sewa.
-        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['dp' => 250000]))->assertSessionHasNoErrors();
+        $this->post('/sewa', $this->sewaPayload($m, $c, ['bayar_awal' => 650000]))
+            ->assertSessionHasNoErrors()->assertSessionHas('toast.message', fn ($v) => str_contains($v, 'lunas') && str_contains($v, 'Kembalian Rp 50.000'));
+        $sewa = Sewa::firstOrFail();
+        $this->assertSame(600000, $sewa->dp);
+        $this->assertTrue($sewa->lunasDiMuka());
+        $this->assertSame('Lunas', $sewa->statusBayar());
+        $this->get('/sewa')->assertSee('Lunas');
+
+        // Diperpanjang jadi 3 hari (900rb): selisih 300rb wajib dibayar saat itu juga.
+        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['tgl_kembali' => '2026-12-04', 'bayar_awal' => null]))
+            ->assertSessionHasErrors('bayar_awal');
+        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['tgl_kembali' => '2026-12-04', 'bayar_awal' => 300000]))
+            ->assertSessionHasNoErrors()->assertSessionHas('toast.message', fn ($v) => str_contains($v, 'Tambahan Rp 300.000 diterima'));
+        $this->assertSame(900000, $sewa->fresh()->dp);
+
+        // Dipersingkat jadi 1 hari (300rb): kelebihan 600rb dikembalikan ke customer.
+        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['tgl_kembali' => '2026-12-02', 'bayar_awal' => null]))
+            ->assertSessionHasNoErrors()->assertSessionHas('toast', fn ($t) => $t['type'] === 'warning' && str_contains($t['message'], 'Kembalikan kelebihan Rp 600.000'));
         $sewa->refresh();
-        $this->assertSame(250000, $sewa->dp);
-        $this->assertEquals(350000, $sewa->sisaTagihan());
-        $this->get("/sewa/{$sewa->id_sewa}/kembali")->assertOk()->assertSee('Sisa tagihan');
+        $this->assertSame(300000, $sewa->dp);
+        $this->assertTrue($sewa->lunasDiMuka());
 
-        // Saat kembali tepat waktu: yang ditagih hanya sisa 350rb.
-        $kembali = ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '10:00'];
-        $this->post("/sewa/{$sewa->id_sewa}/kembali", [...$kembali, 'bayar' => 300000])->assertSessionHasErrors('bayar');
-        $this->post("/sewa/{$sewa->id_sewa}/kembali", [...$kembali, 'bayar' => 400000])->assertSessionHasNoErrors();
-
+        // Kembali tepat waktu: tidak ada yang perlu dibayar lagi.
+        $this->get("/sewa/{$sewa->id_sewa}/kembali")->assertOk()->assertSee('Dibayar di muka')->assertSee('Tidak ada yang perlu dibayar');
+        $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-02', 'jam_pengembalian' => '10:00'])
+            ->assertSessionHasNoErrors()->assertSessionHas('toast.message', fn ($v) => str_contains($v, 'Tanpa tagihan tambahan'));
         $sewa->refresh();
         $this->assertTrue($sewa->isSelesai());
-        $this->assertEquals(600000, $sewa->total());
-        $this->assertEquals(400000, $sewa->bayar);
-        $this->assertEquals(50000, $sewa->uang_kembali);
-        $this->assertEquals(600000, $sewa->totalDibayar());
-        $this->assertSame('Lunas', $sewa->statusBayar());
+        $this->assertEquals(0, $sewa->bayar);
+        $this->assertEquals(0, $sewa->uang_kembali);
+        $this->assertEquals(300000, $sewa->totalDibayar());
 
         $this->get("/laporan/{$sewa->id_sewa}/nota")->assertOk();
         $csv = $this->get('/laporan/csv?status=Selesai')->assertOk()->streamedContent();
-        $this->assertStringContainsString(';250000;Lunas;Selesai', $csv);
-        $this->get('/laporan')->assertSee('termasuk DP Rp 250.000');
+        $this->assertStringContainsString(';300000;Lunas;Selesai', $csv);
+        $this->get('/laporan')->assertSee('dibayar di muka Rp 300.000');
     }
 
-    public function test_dp_tanpa_bayar_tambahan_dan_batal_tetap_mencatat_dp(): void
+    public function test_transaksi_lama_dengan_dp_dan_batal_mencatat_pembayaran(): void
     {
-        // DP penuh + tepat waktu: tidak perlu bayar lagi.
-        $lunas = $this->buatSewa(null, null, ['dp' => 600000]);
-        $this->post("/sewa/{$lunas->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '10:00'])
-            ->assertSessionHasNoErrors();
-        $this->assertEquals(0, $lunas->fresh()->bayar);
-        $this->assertEquals(0, $lunas->fresh()->uang_kembali);
+        // Transaksi sebelum aturan bayar di muka: baru DP 200rb, sisanya dibayar saat kembali.
+        $lama = $this->buatSewa();
+        $lama->forceFill(['dp' => 200000])->save();
+        $this->assertSame('DP', $lama->fresh()->statusBayar());
+        $this->get('/sewa')->assertSee('DP 200.000');
 
-        // DP penuh tapi terlambat: denda tetap ditagih.
-        $telat = $this->buatSewa($this->mobil(['no_plat' => 'B 3 C']), $this->customer(2), ['dp' => 600000]);
+        $kembali = ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '10:00'];
+        $this->post("/sewa/{$lama->id_sewa}/kembali", [...$kembali, 'bayar' => 300000])->assertSessionHasErrors('bayar');
+        $this->post("/sewa/{$lama->id_sewa}/kembali", [...$kembali, 'bayar' => 400000])->assertSessionHasNoErrors();
+        $this->assertEquals(0, $lama->fresh()->uang_kembali);
+        $this->assertEquals(600000, $lama->fresh()->totalDibayar());
+
+        // Lunas di muka tapi terlambat: denda tetap ditagih saat kembali.
+        $telat = $this->buatSewa($this->mobil(['no_plat' => 'B 3 C']), $this->customer(2));
         $this->post("/sewa/{$telat->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '12:00', 'bayar' => 0])
             ->assertSessionHasErrors('bayar');
 
-        $batal = $this->buatSewa($this->mobil(['no_plat' => 'B 4 C']), $this->customer(3), ['dp' => 100000]);
-        $this->post("/sewa/{$batal->id_sewa}/batal")->assertSessionHas('toast', fn ($t) => str_contains($t['message'], 'DP Rp 100.000'));
-        $this->assertSame(100000, $batal->fresh()->dp);
+        // Batal: pembayaran tetap tercatat dan petugas diingatkan untuk mengembalikan.
+        $batal = $this->buatSewa($this->mobil(['no_plat' => 'B 4 C']), $this->customer(3));
+        $this->post("/sewa/{$batal->id_sewa}/batal")->assertSessionHas('toast', fn ($t) => str_contains($t['message'], 'sudah membayar Rp 600.000'));
+        $this->assertSame(600000, $batal->fresh()->dp);
         $this->assertTrue($batal->fresh()->isBatal());
     }
 
@@ -1122,39 +1142,42 @@ class RentalTest extends TestCase
         $this->get('/customer?search=32730101')->assertSee('Budi 1')->assertDontSee('Budi 2');
     }
 
-    public function test_log_aktivitas_mencatat_alur_sewa_dan_perubahan_dp(): void
+    public function test_log_aktivitas_mencatat_alur_sewa_dan_pembayaran(): void
     {
         $m = $this->mobil();
         $c = $this->customer();
-        $sewa = $this->buatSewa($m, $c, ['dp' => 100000]);
+        $sewa = $this->buatSewa($m, $c, ['bayar_awal' => 650000]);
 
         $buat = LogAktivitas::where('aksi', 'sewa_buat')->firstOrFail();
         $this->assertSame(1, $buat->id_petugas);
         $this->assertSame('Admin Satu', $buat->nama_petugas);
         $this->assertSame(['sewa', $sewa->id_sewa], [$buat->subjek, $buat->subjek_id]);
         $this->assertStringContainsString('Avanza (D 1234 AB) · Budi 1', $buat->keterangan);
-        $this->assertSame('Rp 100.000', $buat->rincian['DP']);
+        $this->assertSame('Rp 600.000', $buat->rincian['Dibayar']);
+        $this->assertSame('Rp 50.000', $buat->rincian['Kembalian']);
 
-        // Ubah DP & tanggal: hanya yang berubah dicatat. Simpan tanpa perubahan: tidak dicatat.
-        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['dp' => 250000, 'tgl_kembali' => '2026-12-04']));
+        // Perpanjang: hanya yang berubah dicatat, plus tambahan bayar. Simpan tanpa perubahan: tidak dicatat.
+        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['bayar_awal' => 300000, 'tgl_kembali' => '2026-12-04']));
         $ubah = LogAktivitas::where('aksi', 'sewa_ubah')->firstOrFail();
-        $this->assertSame(['Rp 100.000', 'Rp 250.000'], $ubah->rincian['DP']);
+        $this->assertSame(['Rp 600.000', 'Rp 900.000'], $ubah->rincian['Dibayar']);
+        $this->assertSame('Rp 300.000', $ubah->rincian['Tambahan dibayar']);
         $this->assertSame(['03/12/2026 10:00', '04/12/2026 10:00'], $ubah->rincian['Kembali']);
         $this->assertArrayNotHasKey('Mobil', $ubah->rincian);
-        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['dp' => 250000, 'tgl_kembali' => '2026-12-04']));
+        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['bayar_awal' => null, 'tgl_kembali' => '2026-12-04']));
         $this->assertSame(1, LogAktivitas::where('aksi', 'sewa_ubah')->count());
 
-        $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-04', 'jam_pengembalian' => '10:00', 'bayar' => 700000]);
+        // Kembali telat 2 jam: hanya denda 60rb yang dibayar saat kembali.
+        $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-04', 'jam_pengembalian' => '12:00', 'bayar' => 100000]);
         $kembali = LogAktivitas::where('aksi', 'sewa_kembali')->firstOrFail();
-        $this->assertSame('Rp 250.000', $kembali->rincian['DP']);
-        $this->assertSame('Rp 700.000', $kembali->rincian['Diterima']);
-        $this->assertSame('Rp 50.000', $kembali->rincian['Kembalian']);
+        $this->assertSame('Rp 900.000', $kembali->rincian['Dibayar di muka']);
+        $this->assertSame('Rp 100.000', $kembali->rincian['Diterima']);
+        $this->assertSame('Rp 40.000', $kembali->rincian['Kembalian']);
 
         $this->delete("/sewa/{$sewa->id_sewa}");
         $this->assertSame(1, LogAktivitas::where('aksi', 'sewa_hapus')->where('subjek_id', $sewa->id_sewa)->count());
 
         // Halaman log: filter & pencarian.
-        $this->get('/aktivitas')->assertOk()->assertSee('Transaksi dihapus')->assertSee('Rp 100.000');
+        $this->get('/aktivitas')->assertOk()->assertSee('Transaksi dihapus')->assertSee('Rp 300.000');
         $this->get('/aktivitas?jenis=hapus')->assertOk()->assertSee('Transaksi dihapus')->assertDontSee('Sewa dibuat');
         $this->get('/aktivitas?jenis=uang')->assertOk()->assertSee('Sewa diubah')->assertSee('Dikembalikan');
         $this->get('/aktivitas?search='.$sewa->id_sewa)->assertOk()->assertSee('Sewa dibuat');

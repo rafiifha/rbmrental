@@ -44,7 +44,8 @@
               ] : null),
               batasLangsung: {{ (int) config('rental.serah_terima_menit') }},
               urlCek: @js(route('sewa.ketersediaan')), aturanDiskon: @js($aturanDiskon),
-              dp: @js(old('dp', $sewa->dp ?: '')),
+              sudahBayar: {{ (int) $sewa->dp }},
+              bayarAwal: @js(old('bayar_awal', '')),
           })"
           @submit="if (!validasi()) $event.preventDefault()"
           class="grid gap-6 max-lg:pb-20 lg:grid-cols-3">
@@ -280,7 +281,7 @@
             <div class="card overflow-hidden">
                 <div class="relative aspect-[16/9] bg-neutral-100" :class="!selectedMobil && 'max-lg:hidden'">
                     <template x-if="selectedMobil?.img"><img :src="selectedMobil.img" alt="" class="size-full object-cover"></template>
-                    <div x-show="!selectedMobil" class="grid size-full place-items-center text-neutral-300"><i data-lucide="car-front" class="size-10"></i></div>
+                    <div x-show="!selectedMobil?.img" class="grid size-full place-items-center bg-gradient-to-br from-neutral-100 to-brand-soft text-brand/30"><i data-lucide="car-front" class="size-12" stroke-width="1.25"></i></div>
                     <span x-show="!edit" class="badge absolute left-3 top-3" :class="modeEfektif === 'booking' ? 'badge-warn' : 'badge-info'"
                           x-text="modeEfektif === 'booking' ? 'Booking' : 'Serahkan sekarang'"></span>
                 </div>
@@ -306,31 +307,52 @@
                     </div>
                     <p x-show="saranDiskon" x-cloak class="mt-2 rounded-lg bg-neutral-100 px-3 py-2 text-xs text-neutral-700" x-text="saranDiskon"></p>
 
-                    {{-- Uang muka --}}
-                    <div class="mt-4 border-t border-line pt-4">
-                        <div class="flex items-center justify-between">
-                            <label class="label !mb-0" for="dp">Uang muka (DP) <span class="font-normal text-muted">· opsional</span></label>
-                            <button type="button" x-show="selectedMobil && validRange" class="text-xs font-medium text-brand hover:underline"
-                                    @click="dp = Math.round(totalSewa / 2 / 1000) * 1000">50%</button>
+                    {{-- Pembayaran: biaya sewa dibayar lunas di awal --}}
+                    <div class="mt-4 border-t border-line pt-4" x-show="selectedMobil && validRange" x-cloak>
+                        <div x-show="sudahBayar > 0" class="mb-3 flex justify-between text-sm">
+                            <span class="text-muted">Sudah dibayar</span>
+                            <span class="tabular-nums text-brand" x-text="rupiah(sudahBayar)"></span>
                         </div>
-                        <div class="relative mt-1.5">
-                            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">Rp</span>
-                            <input id="dp" name="dp" type="number" min="0" step="1000" x-model="dp" placeholder="0"
-                                   class="input pl-10 tabular-nums @error('dp') input-invalid @enderror" :class="dpLebih && 'input-invalid'">
-                        </div>
-                        @error('dp')<p class="error">{{ $message }}</p>@enderror
-                        <p x-show="dpLebih" x-cloak class="error">DP melebihi total sewa.</p>
-                        <div x-show="Number(dp) > 0 && !dpLebih && selectedMobil && validRange" x-cloak class="mt-2 flex justify-between text-sm">
-                            <span class="text-muted">Sisa dibayar saat kembali</span>
-                            <span class="font-medium tabular-nums" x-text="rupiah(totalSewa - Number(dp))"></span>
-                        </div>
+
+                        <template x-if="harusBayar > 0">
+                            <div>
+                                <div class="flex items-center justify-between gap-2">
+                                    <label class="label !mb-0" for="bayar_awal" x-text="sudahBayar > 0 ? 'Tambahan dibayar' : 'Uang diterima'"></label>
+                                    <span class="text-xs text-muted">harus <strong class="tabular-nums text-ink" x-text="rupiah(harusBayar)"></strong></span>
+                                </div>
+                                <div class="relative mt-1.5">
+                                    <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">Rp</span>
+                                    <input id="bayar_awal" name="bayar_awal" type="number" min="0" step="1000" x-model="bayarAwal" x-ref="bayarAwal" :placeholder="harusBayar"
+                                           class="input h-11 pl-10 tabular-nums @error('bayar_awal') input-invalid @enderror" :class="kurangBayar && bayarAwal !== '' && 'input-invalid'">
+                                </div>
+                                <div class="mt-2 flex flex-wrap gap-1.5">
+                                    <button type="button" class="btn btn-secondary btn-sm" @click="bayarAwal = harusBayar">Uang pas</button>
+                                    <template x-for="n in pecahan" :key="n">
+                                        <button type="button" class="btn btn-secondary btn-sm tabular-nums" @click="bayarAwal = n" x-text="rupiah(n)"></button>
+                                    </template>
+                                </div>
+                                @error('bayar_awal')<p class="error">{{ $message }}</p>@enderror
+                                <div x-show="bayarAwal !== ''" class="mt-3 flex justify-between rounded-xl bg-neutral-50 px-3.5 py-2.5 text-sm">
+                                    <span class="text-muted">Kembalian</span>
+                                    <span class="font-semibold tabular-nums" :class="kurangBayar && 'text-danger'"
+                                          x-text="kurangBayar ? 'Kurang ' + rupiah(harusBayar - Number(bayarAwal)) : rupiah(Number(bayarAwal) - harusBayar)"></span>
+                                </div>
+                            </div>
+                        </template>
+
+                        <p x-show="harusBayar === 0 && kelebihan === 0" class="flex items-center gap-2 rounded-xl bg-brand-soft px-3.5 py-2.5 text-sm font-medium text-brand-dark">
+                            <i data-lucide="circle-check" class="size-4"></i> Biaya sewa sudah lunas
+                        </p>
+                        <p x-show="kelebihan > 0" class="rounded-xl bg-warn-soft px-3.5 py-2.5 text-sm text-warn">
+                            Biaya sewa turun. Kembalikan <strong class="tabular-nums" x-text="rupiah(kelebihan)"></strong> ke customer setelah disimpan.
+                        </p>
                     </div>
                     <p class="mt-3 text-xs leading-5 text-muted">
                         Jeda antar sewa {{ config('rental.jeda_menit') }} menit. Toleransi telat {{ config('rental.toleransi_menit') }} menit, lalu denda
                         {{ config('rental.denda_per_jam_persen') + 0 }}%/jam (maks. 1× harga per hari).
                     </p>
                     <button class="btn btn-primary mt-5 h-11 w-full" data-loading="Menyimpan..."
-                            :disabled="!validRange || dpLebih || (mobil && bentrokMobil[mobil]) || (customer && bentrokCustomer[customer])">
+                            :disabled="!validRange || (mobil && bentrokMobil[mobil]) || (customer && bentrokCustomer[customer])">
                         <i data-lucide="check"></i>
                         <span x-text="edit ? 'Simpan perubahan' : (modeEfektif === 'booking' ? 'Simpan booking' : 'Mulai sewa')"></span>
                     </button>
@@ -345,7 +367,7 @@
                 <p class="font-semibold tabular-nums" x-text="totalSewa ? rupiah(totalSewa) : '—'"></p>
             </div>
             <button class="btn btn-primary h-11 shrink-0" data-loading="Menyimpan..."
-                    :disabled="!validRange || dpLebih || (mobil && bentrokMobil[mobil]) || (customer && bentrokCustomer[customer])">
+                    :disabled="!validRange || (mobil && bentrokMobil[mobil]) || (customer && bentrokCustomer[customer])">
                 <i data-lucide="check"></i>
                 <span x-text="edit ? 'Simpan' : (modeEfektif === 'booking' ? 'Simpan booking' : 'Mulai sewa')"></span>
             </button>
@@ -375,7 +397,14 @@
                 get jamTotal() { return (this.selesaiDate - this.mulaiDate) / 36e5 },
                 get validRange() { return this.jamTotal > 0 },
                 get totalSewa() { return this.selectedMobil && this.validRange ? this.bruto - this.diskon.nominal : 0 },
-                get dpLebih() { return Number(this.dp) > 0 && this.totalSewa > 0 && Number(this.dp) > this.totalSewa },
+                get harusBayar() { return Math.max(0, Math.round(this.totalSewa) - this.sudahBayar) },
+                get kelebihan() { return this.totalSewa > 0 ? Math.max(0, this.sudahBayar - Math.round(this.totalSewa)) : 0 },
+                get kurangBayar() { return this.harusBayar > 0 && (Number(this.bayarAwal) || 0) < this.harusBayar },
+                /** Tombol cepat: pecahan uang tunai di atas tagihan. */
+                get pecahan() {
+                    const t = this.harusBayar;
+                    return [...new Set([50000, 100000, 500000].map(k => Math.ceil(t / k) * k))].filter(n => n > t).slice(0, 2);
+                },
                 get durasi() { return Math.max(1, Math.ceil(Math.round(this.jamTotal * 60) / 1440)) },
                 /** Mode otomatis: jadwal jauh di depan = booking, kecuali dipilih manual. */
                 get modeEfektif() {
@@ -548,6 +577,11 @@
                     if (!this.mobil) { toast.warning('Lengkapi data sewa', 'Pilih mobil terlebih dahulu.'); return false; }
                     if (!this.customer) { toast.warning('Lengkapi data sewa', 'Pilih customer terlebih dahulu.'); return false; }
                     if (this.modeHint) { toast.warning('Periksa jadwal', this.modeHint); return false; }
+                    if (this.kurangBayar) {
+                        toast.warning('Pembayaran belum lunas', 'Biaya sewa ' + rupiah(this.harusBayar) + ' harus dibayar di awal.');
+                        this.$refs.bayarAwal?.focus();
+                        return false;
+                    }
                     return true;
                 },
             };

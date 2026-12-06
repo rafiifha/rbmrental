@@ -108,8 +108,10 @@ class NotaPdf
         $pdf->Ln(2);
 
         if ((int) $sewa->dp > 0) {
-            $baris('Uang muka (DP)', $rp($sewa->dp));
-            $baris('Sisa tagihan', $rp($sewa->sisaTagihan()), true);
+            $baris('Dibayar di muka', $rp($sewa->dp));
+            if ($sewa->sisaTagihan() > 0) {
+                $baris('Tagihan saat kembali', $rp($sewa->sisaTagihan()), true);
+            }
         }
         if ((float) $sewa->bayar > 0) {
             $baris((int) $sewa->dp > 0 ? 'Dibayar saat kembali' : 'Dibayar', $rp($sewa->bayar));

@@ -17,7 +17,7 @@
               bayar: @js(old('bayar', '')), kerusakan: @js(old('biaya_kerusakan', '')),
           })"
           data-confirm-title="Proses pengembalian?" data-confirm-text="Ya, proses"
-          :data-confirm="(dp > 0 ? 'Sisa yang dibayar ' + rupiah(sisa) + ' (total ' + rupiah(total) + ', DP ' + rupiah(dp) + ')' : 'Total yang dibayar ' + rupiah(total)) + '. Mobil akan kembali berstatus tersedia.'">
+          :data-confirm="(dp > 0 ? (sisa > 0 ? 'Tagihan tambahan ' + rupiah(sisa) + ' (biaya sewa sudah dibayar di muka ' + rupiah(dp) + ')' : 'Tidak ada tagihan tambahan, biaya sewa sudah dibayar di muka') : 'Total yang dibayar ' + rupiah(total)) + '. Mobil akan kembali berstatus tersedia.'">
         @csrf
 
         {{-- Detail sewa --}}
@@ -148,21 +148,24 @@
                     </div>
                     @if ($sewa->dp > 0)
                         <div class="flex justify-between">
-                            <dt class="text-muted">Uang muka (DP)</dt>
+                            <dt class="text-muted">Dibayar di muka</dt>
                             <dd class="tabular-nums text-brand" x-text="'− ' + rupiah(dp)"></dd>
                         </div>
                         <div class="flex items-end justify-between border-t border-line pt-4">
-                            <dt class="font-medium">Sisa tagihan</dt>
+                            <dt class="font-medium">Tagihan tambahan</dt>
                             <dd class="text-3xl font-semibold tracking-tight tabular-nums" x-text="rupiah(sisa)"></dd>
                         </div>
                     @endif
                 </dl>
 
-                <div class="mt-6">
+                <p x-show="sisa === 0" class="mt-6 flex items-center gap-2 rounded-xl bg-brand-soft px-4 py-3 text-sm font-medium text-brand-dark">
+                    <i data-lucide="circle-check" class="size-4 shrink-0"></i> Lunas. Tidak ada yang perlu dibayar saat pengembalian.
+                </p>
+                <div class="mt-6" x-show="sisa > 0">
                     <label class="label" for="bayar">Uang diterima</label>
                     <div class="relative">
                         <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">Rp</span>
-                        <input id="bayar" name="bayar" type="number" min="0" step="1000" x-model="bayar"
+                        <input id="bayar" name="bayar" type="number" min="0" step="1000" x-model="bayar" :disabled="sisa === 0"
                                class="input h-12 pl-10 text-lg tabular-nums @error('bayar') input-invalid @enderror" :placeholder="Math.round(sisa)">
                     </div>
                     <div class="mt-2 flex flex-wrap gap-1.5">

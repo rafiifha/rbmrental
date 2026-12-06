@@ -66,7 +66,7 @@ class PengembalianController extends Controller
             // Denda selalu dihitung di server, tidak mempercayai angka dari browser.
             $denda = Sewa::hitungDenda((float) $sewa->harga, $sewa->batasKembali(), $dikembalikan)['denda'];
             $total = $sewa->biayaSewa() + $denda + $kerusakan;
-            $sisa = max(0, $total - (int) $sewa->dp); // DP sudah dibayar di depan
+            $sisa = max(0, $total - (int) $sewa->dp); // biaya sewa sudah dibayar di muka
             $bayar = isset($data['bayar']) ? (float) $data['bayar'] : $sisa;
 
             if ($bayar < $sisa) {
@@ -97,9 +97,9 @@ class PengembalianController extends Controller
             'Biaya sewa' => Aktivitas::rp($sewa->biayaSewa()),
             'Denda' => $sewa->denda > 0 ? Aktivitas::rp($sewa->denda) : null,
             'Kerusakan' => $sewa->biaya_kerusakan > 0 ? Aktivitas::rp($sewa->biaya_kerusakan).' ('.$sewa->catatan_kembali.')' : null,
-            'DP' => $sewa->dp > 0 ? Aktivitas::rp($sewa->dp) : null,
-            'Diterima' => Aktivitas::rp($sewa->bayar),
-            'Kembalian' => Aktivitas::rp($sewa->uang_kembali),
+            'Dibayar di muka' => $sewa->dp > 0 ? Aktivitas::rp($sewa->dp) : null,
+            'Diterima' => $sewa->bayar > 0 ? Aktivitas::rp($sewa->bayar) : null,
+            'Kembalian' => $sewa->uang_kembali > 0 ? Aktivitas::rp($sewa->uang_kembali) : null,
         ]));
         $email = Pengingat::kirim($sewa, PengingatEmail::NOTA);
 
@@ -107,6 +107,7 @@ class PengembalianController extends Controller
             'type' => $email === 'gagal' ? 'warning' : 'success',
             'title' => 'Mobil telah dikembalikan',
             'message' => $sewa->id_sewa.' · Total Rp '.number_format($sewa->total(), 0, ',', '.')
+                .($sewa->dp > 0 ? ($sewa->bayar > 0 ? ' · Tagihan tambahan Rp '.number_format($sewa->sisaTagihan(), 0, ',', '.').' diterima' : ' · Tanpa tagihan tambahan') : '')
                 .($sewa->uang_kembali > 0 ? ' · Kembalian Rp '.number_format($sewa->uang_kembali, 0, ',', '.') : '')
                 .SewaController::keteranganEmail($email, $sewa),
             'action' => ['label' => 'Buka nota', 'url' => route('laporan.pdf', $sewa)],

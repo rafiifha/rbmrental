@@ -68,8 +68,8 @@ class ProfilCustomer
 
         [$label, $nada, $catatan] = match (true) {
             $menunggak > 0 => ['Belum mengembalikan', 'bahaya', 'Masih membawa mobil yang sudah lewat batas kembali.'],
-            $telat >= $c['profil_telat_kali'] || ($selesai >= 2 && $telat / $selesai * 100 >= $c['profil_telat_persen']) => ['Sering telat', 'bahaya', 'Pertimbangkan minta jaminan/DP atau ingatkan jam kembali.'],
-            $batal >= $c['profil_batal_kali'] && $batal >= $selesai => ['Sering batal', 'bahaya', 'Booking berikutnya sebaiknya dengan DP.'],
+            $telat >= $c['profil_telat_kali'] || ($selesai >= 2 && $telat / $selesai * 100 >= $c['profil_telat_persen']) => ['Sering telat', 'bahaya', 'Pertimbangkan minta jaminan atau ingatkan jam kembali.'],
+            $batal >= $c['profil_batal_kali'] && $batal >= $selesai => ['Sering batal', 'bahaya', 'Konfirmasi ulang sebelum hari pengambilan.'],
             $selesai === 0 => ['Baru', 'netral', 'Belum pernah menyelesaikan sewa. Cek identitas dengan teliti.'],
             $selesai >= $c['profil_min_langganan'] && $telat === 0 => ['Langganan', 'baik', 'Selalu tepat waktu.'],
             default => ['Reguler', 'netral', ''],
