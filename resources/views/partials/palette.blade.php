@@ -8,7 +8,7 @@
         ['Laporan', 'laporan.index'],
         ['Mobil', 'mobil.index'],
         ['Customer', 'customer.index'],
-        ...(auth()->user()->isAdmin() ? [['Petugas', 'petugas.index']] : []),
+        ...(auth()->user()->isAdmin() ? [['Petugas', 'petugas.index'], ['Log aktivitas', 'aktivitas']] : []),
         ['Tambah mobil', 'mobil.create'],
         ['Tambah customer', 'customer.create'],
         ['Ganti password', 'password.edit'],

@@ -6,5 +6,5 @@ export {
     ArrowLeft, ArrowRight, ArrowUpRight, Download, Printer, Calendar, CalendarDays, Clock, Image, ImageUp, Upload,
     Phone, MapPin, User, Lock, Eye, EyeOff, Wallet, TrendingUp, Receipt, FileSpreadsheet, LoaderCircle, Timer,
     Ellipsis, ShieldCheck, Palette, Hash, Banknote, SlidersHorizontal, RotateCcw, Inbox, IdCard, CircleUser, Gauge,
-    CalendarClock, BadgeCheck, Mail, MailCheck, MailX, Send, MessageCircle, Wrench, Camera, CornerDownLeft, Ban,
+    CalendarClock, BadgeCheck, Mail, MailCheck, MailX, Send, MessageCircle, Wrench, Camera, CornerDownLeft, Ban, History,
 } from 'lucide';

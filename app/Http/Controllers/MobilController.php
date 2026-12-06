@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Mobil;
+use App\Support\Aktivitas;
 use App\Support\Servis;
 use App\Support\Upload;
 use Illuminate\Http\JsonResponse;
@@ -47,6 +48,9 @@ class MobilController extends Controller
         ], ['tanggal.before_or_equal' => 'Tanggal servis tidak boleh di masa depan.']);
 
         $mobil->servis()->create([...$data, 'biaya' => $data['biaya'] ?? 0]);
+        Aktivitas::catat('mobil_servis', $mobil, $mobil->merk.' ('.$mobil->no_plat.')'.(! empty($data['catatan']) ? ': '.$data['catatan'] : ''), array_filter([
+            'Tanggal' => $data['tanggal'], 'Biaya' => ($data['biaya'] ?? 0) > 0 ? Aktivitas::rp($data['biaya']) : null,
+        ]));
 
         // Mobil yang ditahan manual untuk servis (status Disewa tanpa sewa berjalan) dibuka lagi.
         $dibuka = ! $mobil->isTersedia() && ! $mobil->sewa()->aktif()->exists();
@@ -73,6 +77,8 @@ class MobilController extends Controller
             'gambar' => Upload::simpan($request->file('gambar'), Mobil::UPLOAD_DIR, $mobil->id_mobil.'_'.now()->format('YmdHis')),
         ]);
 
+        Aktivitas::catat('mobil_buat', $mobil, $mobil->merk.' ('.$mobil->no_plat.') · '.Aktivitas::rp($mobil->harga).'/hari');
+
         return redirect()->route('mobil.index')->with('success', 'Data mobil berhasil ditambahkan.');
     }
 
@@ -98,7 +104,17 @@ class MobilController extends Controller
             Upload::hapus(Mobil::UPLOAD_DIR, $lama);
         }
 
+        $label = ['merk' => 'Merk', 'no_plat' => 'Plat', 'warna' => 'Warna', 'tahun' => 'Tahun', 'harga' => 'Harga/hari', 'status' => 'Status'];
+        $beda = Aktivitas::beda($mobil->only(array_keys($label)), [...$mobil->only(array_keys($label)), ...$data], $label, ['harga' => fn ($v) => Aktivitas::rp($v)]);
+        if ($request->hasFile('gambar')) {
+            $beda['Gambar'] = ['lama', 'baru'];
+        }
+
         $mobil->update($data);
+
+        if ($beda) {
+            Aktivitas::catat('mobil_ubah', $mobil, $mobil->merk.' ('.$mobil->no_plat.') diubah: '.implode(', ', array_keys($beda)), $beda);
+        }
 
         return redirect()->route('mobil.index')->with('success', 'Data mobil berhasil diperbarui.');
     }
@@ -111,6 +127,7 @@ class MobilController extends Controller
 
         Upload::hapus(Mobil::UPLOAD_DIR, $mobil->gambar);
         $mobil->delete();
+        Aktivitas::catat('mobil_hapus', $mobil, $mobil->merk.' ('.$mobil->no_plat.')');
 
         return redirect()->route('mobil.index')->with('success', 'Data mobil berhasil dihapus.');
     }

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Support\Aktivitas;
 use App\Support\ProfilCustomer;
 use App\Support\Upload;
 use Illuminate\Http\JsonResponse;
@@ -49,7 +50,8 @@ class CustomerController extends Controller
 
         $data['foto_identitas'] = Upload::simpan($request->file('foto_identitas'), Customer::UPLOAD_DIR, 'id'.$id.'_'.time());
 
-        Customer::create([...$data, 'id_customer' => $id]);
+        $c = Customer::create([...$data, 'id_customer' => $id]);
+        Aktivitas::catat('customer_buat', $c, $c->nama_customer.' · '.$c->no_telpon);
 
         return redirect()->route('customer.index')->with('success', 'Data customer berhasil ditambahkan.');
     }
@@ -69,6 +71,7 @@ class CustomerController extends Controller
         ], ['alasan_blacklist.required' => 'Tuliskan alasan blacklist.']);
 
         $customer->forceFill([...$data, 'blacklist' => true, 'tgl_blacklist' => now()])->save();
+        Aktivitas::catat('blacklist', $customer, $customer->nama_customer.': '.$data['alasan_blacklist']);
 
         $terbuka = $customer->sewa()->dipesan()->count();
 
@@ -81,7 +84,9 @@ class CustomerController extends Controller
 
     public function hapusBlacklist(Customer $customer): RedirectResponse
     {
+        $alasan = $customer->alasan_blacklist;
         $customer->forceFill(['blacklist' => false, 'alasan_blacklist' => null, 'tgl_blacklist' => null])->save();
+        Aktivitas::catat('blacklist_cabut', $customer, $customer->nama_customer, $alasan ? ['Alasan sebelumnya' => $alasan] : []);
 
         return back()->with('toast', ['type' => 'success', 'title' => $customer->nama_customer.' dikeluarkan dari blacklist']);
     }
@@ -98,7 +103,17 @@ class CustomerController extends Controller
             Upload::hapus(Customer::UPLOAD_DIR, $lama);
         }
 
+        $label = ['nama_customer' => 'Nama', 'gender' => 'Gender', 'no_telpon' => 'Telepon', 'no_identitas' => 'KTP/SIM', 'email' => 'Email', 'alamat' => 'Alamat'];
+        $beda = Aktivitas::beda($customer->only(array_keys($label)), [...$customer->only(array_keys($label)), ...$data], $label);
+        if ($request->hasFile('foto_identitas')) {
+            $beda['Foto identitas'] = ['lama', 'baru'];
+        }
+
         $customer->update($data);
+
+        if ($beda) {
+            Aktivitas::catat('customer_ubah', $customer, $customer->nama_customer.' diubah: '.implode(', ', array_keys($beda)), $beda);
+        }
 
         return redirect()->route('customer.index')->with('success', 'Data customer berhasil diperbarui.');
     }
@@ -115,6 +130,7 @@ class CustomerController extends Controller
 
         Upload::hapus(Customer::UPLOAD_DIR, $customer->foto_identitas);
         $customer->delete();
+        Aktivitas::catat('customer_hapus', $customer, $customer->nama_customer.' · '.$customer->no_telpon);
 
         return redirect()->route('customer.index')->with('success', 'Data customer berhasil dihapus.');
     }

@@ -5,6 +5,7 @@ namespace Tests\Feature;
 use App\Mail\SewaMail;
 use App\Models\Customer;
 use App\Models\FotoKondisi;
+use App\Models\LogAktivitas;
 use App\Models\Mobil;
 use App\Models\PengingatEmail;
 use App\Models\Petugas;
@@ -1119,5 +1120,76 @@ class RentalTest extends TestCase
         ])->assertSessionHasErrors('no_identitas');
 
         $this->get('/customer?search=32730101')->assertSee('Budi 1')->assertDontSee('Budi 2');
+    }
+
+    public function test_log_aktivitas_mencatat_alur_sewa_dan_perubahan_dp(): void
+    {
+        $m = $this->mobil();
+        $c = $this->customer();
+        $sewa = $this->buatSewa($m, $c, ['dp' => 100000]);
+
+        $buat = LogAktivitas::where('aksi', 'sewa_buat')->firstOrFail();
+        $this->assertSame(1, $buat->id_petugas);
+        $this->assertSame('Admin Satu', $buat->nama_petugas);
+        $this->assertSame(['sewa', $sewa->id_sewa], [$buat->subjek, $buat->subjek_id]);
+        $this->assertStringContainsString('Avanza (D 1234 AB) · Budi 1', $buat->keterangan);
+        $this->assertSame('Rp 100.000', $buat->rincian['DP']);
+
+        // Ubah DP & tanggal: hanya yang berubah dicatat. Simpan tanpa perubahan: tidak dicatat.
+        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['dp' => 250000, 'tgl_kembali' => '2026-12-04']));
+        $ubah = LogAktivitas::where('aksi', 'sewa_ubah')->firstOrFail();
+        $this->assertSame(['Rp 100.000', 'Rp 250.000'], $ubah->rincian['DP']);
+        $this->assertSame(['03/12/2026 10:00', '04/12/2026 10:00'], $ubah->rincian['Kembali']);
+        $this->assertArrayNotHasKey('Mobil', $ubah->rincian);
+        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['dp' => 250000, 'tgl_kembali' => '2026-12-04']));
+        $this->assertSame(1, LogAktivitas::where('aksi', 'sewa_ubah')->count());
+
+        $this->post("/sewa/{$sewa->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-04', 'jam_pengembalian' => '10:00', 'bayar' => 700000]);
+        $kembali = LogAktivitas::where('aksi', 'sewa_kembali')->firstOrFail();
+        $this->assertSame('Rp 250.000', $kembali->rincian['DP']);
+        $this->assertSame('Rp 700.000', $kembali->rincian['Diterima']);
+        $this->assertSame('Rp 50.000', $kembali->rincian['Kembalian']);
+
+        $this->delete("/sewa/{$sewa->id_sewa}");
+        $this->assertSame(1, LogAktivitas::where('aksi', 'sewa_hapus')->where('subjek_id', $sewa->id_sewa)->count());
+
+        // Halaman log: filter & pencarian.
+        $this->get('/aktivitas')->assertOk()->assertSee('Transaksi dihapus')->assertSee('Rp 100.000');
+        $this->get('/aktivitas?jenis=hapus')->assertOk()->assertSee('Transaksi dihapus')->assertDontSee('Sewa dibuat');
+        $this->get('/aktivitas?jenis=uang')->assertOk()->assertSee('Sewa diubah')->assertSee('Dikembalikan');
+        $this->get('/aktivitas?search='.$sewa->id_sewa)->assertOk()->assertSee('Sewa dibuat');
+        $this->get('/aktivitas?petugas=99')->assertOk()->assertSee('Belum ada aktivitas');
+    }
+
+    public function test_log_aktivitas_data_master_login_dan_khusus_admin(): void
+    {
+        $this->post('/login', ['username' => 'admin', 'password' => 'salah']);
+        $this->post('/login', ['username' => 'tidakada', 'password' => 'x']);
+        $this->post('/login', ['username' => 'admin', 'password' => 'rahasia123']);
+        $this->assertSame(2, LogAktivitas::where('aksi', 'login_gagal')->count());
+        $this->assertSame(1, LogAktivitas::where('aksi', 'login')->where('id_petugas', 1)->count());
+
+        $this->actingAs($this->petugas);
+        $c = $this->customer();
+        $this->post("/customer/{$c->id_customer}/blacklist", ['alasan_blacklist' => 'Tidak bayar denda']);
+        $this->delete("/customer/{$c->id_customer}/blacklist");
+        $this->put("/customer/{$c->id_customer}", ['nama_customer' => 'Budi Baru', 'gender' => 'Laki-laki', 'no_telpon' => '08120000001', 'alamat' => 'Bandung']);
+        $ubah = LogAktivitas::where('aksi', 'customer_ubah')->firstOrFail();
+        $this->assertSame(['Nama' => ['Budi 1', 'Budi Baru']], $ubah->rincian);
+        $this->assertSame('Tidak bayar denda', LogAktivitas::where('aksi', 'blacklist_cabut')->firstOrFail()->rincian['Alasan sebelumnya']);
+
+        $m = $this->mobil();
+        $this->post("/mobil/{$m->id_mobil}/servis", ['tanggal' => now()->format('Y-m-d'), 'biaya' => 150000]);
+        $this->assertSame('Rp 150.000', LogAktivitas::where('aksi', 'mobil_servis')->firstOrFail()->rincian['Biaya']);
+
+        $this->post('/petugas', ['nama_petugas' => 'Baru', 'username' => 'baru', 'peran' => 'petugas', 'password' => 'abcdefgh', 'password_confirmation' => 'abcdefgh']);
+        $this->put('/petugas/2/peran', ['peran' => 'admin']);
+        $this->assertStringContainsString('petugas → admin', LogAktivitas::where('aksi', 'petugas_peran')->firstOrFail()->keterangan);
+
+        // Petugas biasa tidak bisa membuka log.
+        $biasa = Petugas::create(['id_petugas' => 3, 'nama_petugas' => 'Biasa', 'username' => 'biasa', 'password' => Hash::make('rahasia123')]);
+        $this->actingAs($biasa)->get('/aktivitas')->assertRedirect('/');
+        $this->get('/')->assertDontSee(route('aktivitas'), false);
+        $this->actingAs($this->petugas)->get('/')->assertSee(route('aktivitas'), false);
     }
 }

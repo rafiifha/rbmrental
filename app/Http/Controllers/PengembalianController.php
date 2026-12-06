@@ -6,6 +6,7 @@ use App\Models\FotoKondisi;
 use App\Models\Mobil;
 use App\Models\PengingatEmail;
 use App\Models\Sewa;
+use App\Support\Aktivitas;
 use App\Support\Pengingat;
 use Carbon\Carbon;
 use Illuminate\Http\RedirectResponse;
@@ -91,6 +92,15 @@ class PengembalianController extends Controller
         FotoKondisi::simpanBanyak($sewa, FotoKondisi::KEMBALI, $request->file('foto', []));
 
         $sewa->refresh();
+        Aktivitas::catat('sewa_kembali', $sewa, SewaController::ringkas($sewa).' · total '.Aktivitas::rp($sewa->total()), array_filter([
+            'Dikembalikan' => $sewa->tgl_pengembalian->format('d/m/Y').' '.substr((string) $sewa->jam_pengembalian, 0, 5),
+            'Biaya sewa' => Aktivitas::rp($sewa->biayaSewa()),
+            'Denda' => $sewa->denda > 0 ? Aktivitas::rp($sewa->denda) : null,
+            'Kerusakan' => $sewa->biaya_kerusakan > 0 ? Aktivitas::rp($sewa->biaya_kerusakan).' ('.$sewa->catatan_kembali.')' : null,
+            'DP' => $sewa->dp > 0 ? Aktivitas::rp($sewa->dp) : null,
+            'Diterima' => Aktivitas::rp($sewa->bayar),
+            'Kembalian' => Aktivitas::rp($sewa->uang_kembali),
+        ]));
         $email = Pengingat::kirim($sewa, PengingatEmail::NOTA);
 
         return redirect()->route('sewa.index')->with('toast', [

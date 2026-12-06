@@ -22,8 +22,11 @@
         ['Data', [
             ['mobil.index', 'mobil.*', 'car-front', 'Mobil'],
             ['customer.index', 'customer.*', 'users', 'Customer'],
-            ...(auth()->user()->isAdmin() ? [['petugas.index', 'petugas.*', 'user-cog', 'Petugas']] : []),
         ]],
+        ...(auth()->user()->isAdmin() ? [['Admin', [
+            ['petugas.index', 'petugas.*', 'user-cog', 'Petugas'],
+            ['aktivitas', 'aktivitas', 'history', 'Log aktivitas'],
+        ]]] : []),
     ];
     $sewaAktifCount = \App\Models\Sewa::memblokir()->count();
 @endphp

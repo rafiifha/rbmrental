@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Petugas;
+use App\Support\Aktivitas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -26,12 +27,15 @@ class AuthController extends Controller
         $petugas = Petugas::where('username', $data['username'])->first();
 
         if (! $petugas || ! $this->passwordCocok($petugas, $data['password'])) {
+            Aktivitas::catat('login_gagal', $petugas, 'Login gagal dengan username "'.mb_substr($data['username'], 0, 30).'"', [], $petugas);
+
             return back()->withInput($request->only('username'))
                 ->withErrors(['username' => 'Username atau password salah.']);
         }
 
         Auth::login($petugas, $request->boolean('ingat'));
         $request->session()->regenerate();
+        Aktivitas::catat('login', $petugas, $petugas->nama_petugas.' masuk');
 
         return redirect()->intended(route('dashboard'))
             ->with('toast', ['type' => 'success', 'title' => 'Selamat datang, '.$petugas->nama_petugas]);

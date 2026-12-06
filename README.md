@@ -26,6 +26,7 @@ Stack tampilan: Blade + Tailwind CSS 4 + Alpine.js + ikon Lucide + font Plus Jak
 | Mobil | Grid armada + foto, filter status, tambah/ubah/hapus. |
 | Customer | Data penyewa + No. KTP/SIM + foto identitas, riwayat sewa, blacklist. |
 | Petugas | *(khusus admin)* Tambah/hapus akun, atur peran, pengaturan email. Pendaftaran publik ditutup. Ganti password lewat menu akun. |
+| Log aktivitas | *(khusus admin)* Jejak siapa melakukan apa dan kapan: sewa/booking, pembayaran & DP, pembatalan, penghapusan, data master, blacklist, peran, login (termasuk yang gagal). Filter per petugas, jenis, tanggal. |
 
 ### Peran
 

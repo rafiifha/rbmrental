@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AktivitasController;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\CustomerController;
 use App\Http\Controllers\DashboardController;
@@ -50,6 +51,7 @@ Route::middleware('auth')->group(function () {
 
     // Khusus admin: kelola petugas, pengaturan email, dan hapus data master.
     Route::middleware('admin')->group(function () {
+        Route::get('aktivitas', AktivitasController::class)->name('aktivitas');
         Route::get('petugas', [PetugasController::class, 'index'])->name('petugas.index');
         Route::post('petugas', [PetugasController::class, 'store'])->name('petugas.store');
         Route::put('petugas/{petugas}/peran', [PetugasController::class, 'updatePeran'])->name('petugas.peran');

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\PengingatEmail;
 use App\Models\Petugas;
+use App\Support\Aktivitas;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
@@ -63,11 +64,12 @@ class PetugasController extends Controller
             'username.unique' => 'Username sudah digunakan.',
         ]);
 
-        Petugas::create([
+        $baru = Petugas::create([
             ...$data,
             'id_petugas' => (int) Petugas::max('id_petugas') + 1,
             'password' => Hash::make($data['password']),
         ]);
+        Aktivitas::catat('petugas_buat', $baru, $baru->nama_petugas.' (@'.$baru->username.') sebagai '.$baru->peran);
 
         return back()->with('toast', ['type' => 'success', 'title' => 'Petugas '.$data['nama_petugas'].' ditambahkan']);
     }
@@ -83,6 +85,7 @@ class PetugasController extends Controller
         }
 
         $petugas->delete();
+        Aktivitas::catat('petugas_hapus', $petugas, $petugas->nama_petugas.' (@'.$petugas->username.')');
 
         return back()->with('toast', ['type' => 'success', 'title' => 'Petugas '.$petugas->nama_petugas.' dihapus']);
     }
@@ -99,7 +102,11 @@ class PetugasController extends Controller
             return back()->with('toast', ['type' => 'error', 'title' => 'Minimal harus ada satu admin.']);
         }
 
+        $lama = $petugas->peran;
         $petugas->update(['peran' => $data['peran']]);
+        if ($lama !== $petugas->peran) {
+            Aktivitas::catat('petugas_peran', $petugas, $petugas->nama_petugas.': '.$lama.' → '.$petugas->peran);
+        }
 
         return back()->with('toast', ['type' => 'success', 'title' => $petugas->nama_petugas.' sekarang '.($petugas->isAdmin() ? 'admin' : 'petugas')]);
     }

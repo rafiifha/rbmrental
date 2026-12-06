@@ -6,6 +6,7 @@ use App\Models\Customer;
 use App\Models\Mobil;
 use App\Models\PengingatEmail;
 use App\Models\Sewa;
+use App\Support\Aktivitas;
 use App\Support\Diskon;
 use App\Support\Ketersediaan;
 use App\Support\Pengingat;
@@ -103,6 +104,11 @@ class SewaController extends Controller
             return $sewa;
         });
 
+        Aktivitas::catat($booking ? 'booking_buat' : 'sewa_buat', $sewa, self::ringkas($sewa->load(['mobil', 'customer'])), [
+            'Mulai' => $sewa->mulai()->format('d/m/Y H:i'), 'Kembali' => $sewa->batasKembali()->format('d/m/Y H:i'),
+            'Biaya' => Aktivitas::rp($sewa->subtotal), ...($sewa->dp > 0 ? ['DP' => Aktivitas::rp($sewa->dp)] : []),
+        ]);
+
         $email = $booking ? Pengingat::kirim($sewa, PengingatEmail::KONFIRMASI) : null;
 
         return redirect()->route('sewa.index', ['tab' => $booking ? 'booking' : null])->with('toast', [
@@ -142,6 +148,7 @@ class SewaController extends Controller
         if ((int) $data['id_customer'] !== (int) $sewa->id_customer) {
             $this->pastikanBukanBlacklist((int) $data['id_customer']);
         }
+        $sebelum = self::jejak($sewa->load(['mobil', 'customer']));
 
         DB::transaction(function () use ($data, $sewa) {
             $baru = Mobil::lockForUpdate()->findOrFail($data['id_mobil']);
@@ -158,7 +165,10 @@ class SewaController extends Controller
             $sewa->update([...$data, ...$biaya]);
         });
 
-        $sewa->refresh();
+        $sewa->refresh()->load(['mobil', 'customer']);
+        if ($beda = Aktivitas::beda($sebelum, self::jejak($sewa), array_combine(array_keys($sebelum), array_keys($sebelum)))) {
+            Aktivitas::catat('sewa_ubah', $sewa, $sewa->id_sewa.' diubah: '.implode(', ', array_keys($beda)), $beda);
+        }
 
         return redirect()->route('sewa.index', ['tab' => $sewa->isDipesan() ? 'booking' : null])
             ->with('toast', ['type' => 'success', 'title' => $sewa->id_sewa.' diperbarui',
@@ -191,6 +201,8 @@ class SewaController extends Controller
             $mobil->update(['status' => Mobil::DISEWA]);
         });
 
+        Aktivitas::catat('sewa_serah', $sewa, self::ringkas($sewa));
+
         return redirect()->route('sewa.index')->with('toast', [
             'type' => 'success',
             'title' => 'Mobil diserahkan',
@@ -213,6 +225,8 @@ class SewaController extends Controller
             }
             $sewa->update(['status' => Sewa::BATAL]);
         });
+
+        Aktivitas::catat('sewa_batal', $sewa, self::ringkas($sewa), $sewa->dp > 0 ? ['DP tercatat' => Aktivitas::rp($sewa->dp)] : []);
 
         return back()->with('toast', ['type' => 'info', 'title' => $sewa->id_sewa.' dibatalkan',
             'message' => 'Tetap tercatat di Laporan dengan status Batal.'
@@ -251,6 +265,11 @@ class SewaController extends Controller
     /** Hapus permanen (dari Laporan). */
     public function destroy(Sewa $sewa): RedirectResponse
     {
+        Aktivitas::catat('sewa_hapus', $sewa, self::ringkas($sewa).' · status '.$sewa->statusLabel(), [
+            'Periode' => $sewa->mulai()->format('d/m/Y H:i').' – '.$sewa->batasKembali()->format('d/m/Y H:i'),
+            'Total' => Aktivitas::rp($sewa->total()), 'DP' => Aktivitas::rp($sewa->dp), 'Dibayar' => Aktivitas::rp($sewa->bayar),
+        ]);
+
         DB::transaction(function () use ($sewa) {
             if ($sewa->isBerjalan()) {
                 $sewa->mobil?->update(['status' => Mobil::TERSEDIA]);
@@ -371,6 +390,25 @@ class SewaController extends Controller
         $data['dp'] = (int) ($data['dp'] ?? 0);
 
         return $data;
+    }
+
+    /** "SW261206001 · Avanza (D 1234 AB) · Budi" untuk keterangan log. */
+    public static function ringkas(Sewa $sewa): string
+    {
+        return $sewa->id_sewa.' · '.($sewa->mobil ? $sewa->mobil->merk.' ('.$sewa->mobil->no_plat.')' : '-').' · '.($sewa->customer->nama_customer ?? '-');
+    }
+
+    /** Nilai yang dibandingkan saat sewa diubah. */
+    private static function jejak(Sewa $sewa): array
+    {
+        return [
+            'Mobil' => $sewa->mobil ? $sewa->mobil->merk.' ('.$sewa->mobil->no_plat.')' : '-',
+            'Customer' => $sewa->customer->nama_customer ?? '-',
+            'Mulai' => $sewa->mulai()->format('d/m/Y H:i'),
+            'Kembali' => $sewa->batasKembali()->format('d/m/Y H:i'),
+            'Biaya' => Aktivitas::rp($sewa->subtotal),
+            'DP' => Aktivitas::rp($sewa->dp),
+        ];
     }
 
     private function pastikanBukanBlacklist(int $idCustomer): void
