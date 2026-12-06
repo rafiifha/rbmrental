@@ -22,7 +22,7 @@
 
         {{-- Detail sewa --}}
         <div class="card overflow-hidden lg:col-span-2 lg:self-start">
-            <div class="aspect-[16/9] bg-neutral-100">
+            <div class="aspect-[21/9] bg-neutral-100 lg:aspect-[16/9]">
                 @if ($sewa->mobil?->gambarUrl())
                     <img src="{{ $sewa->mobil->gambarUrl() }}" alt="{{ $sewa->mobil->merk }}" class="size-full object-cover">
                 @endif

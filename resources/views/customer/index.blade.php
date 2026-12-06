@@ -19,14 +19,14 @@
         </div>
         <div id="live-hasil" data-live-region>
         <div class="table-wrap">
-            <table class="table">
+            <table class="table table-cards">
                 <thead>
                 <tr><th>Customer</th><th>Kontak</th><th>Alamat</th><th>Identitas</th><th>Status</th><th class="text-right">Aksi</th></tr>
                 </thead>
                 <tbody>
                 @forelse ($customers as $c)
                     <tr>
-                        <td>
+                        <td class="max-md:order-1">
                             <div class="flex items-center gap-3">
                                 <span class="grid size-9 shrink-0 place-items-center rounded-full bg-brand-soft text-xs font-semibold text-brand-dark">
                                     {{ \Illuminate\Support\Str::of($c->nama_customer)->explode(' ')->take(2)->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))->join('') }}
@@ -37,7 +37,7 @@
                                 </div>
                             </div>
                         </td>
-                        <td class="whitespace-nowrap">
+                        <td class="whitespace-nowrap max-md:order-3" data-label="Kontak">
                             <p class="tabular-nums">{{ $c->no_telpon }}</p>
                             @if ($c->email)
                                 <p class="max-w-48 truncate text-xs text-muted">{{ $c->email }}</p>
@@ -45,22 +45,22 @@
                                 <p class="text-xs text-neutral-400">Tanpa email</p>
                             @endif
                         </td>
-                        <td class="max-w-56 truncate text-muted">{{ $c->alamat }}</td>
-                        <td>
+                        <td class="max-w-56 truncate text-muted max-md:order-5 max-md:col-span-2 max-md:max-w-none max-md:whitespace-normal max-md:line-clamp-2" data-label="Alamat">{{ $c->alamat }}</td>
+                        <td class="max-md:order-4 max-md:text-right" data-label="Identitas">
                             @if ($c->fotoUrl())
                                 <img src="{{ $c->fotoUrl() }}" alt="Identitas {{ $c->nama_customer }}" class="thumb" data-preview data-title="Identitas · {{ $c->nama_customer }}">
                             @else
                                 <span class="text-muted">—</span>
                             @endif
                         </td>
-                        <td>
+                        <td class="max-md:order-2 max-md:text-right">
                             @if ($c->sewa_aktif_count)
                                 <span class="badge badge-info">Menyewa</span>
                             @else
                                 <span class="badge badge-ok">Bebas</span>
                             @endif
                         </td>
-                        <td>
+                        <td class="cell-actions max-md:order-6">
                             <div class="flex justify-end gap-1">
                                 <a href="{{ route('customer.edit', $c) }}" class="btn btn-ghost btn-icon btn-sm" title="Ubah" aria-label="Ubah"><i data-lucide="pencil"></i></a>
                                 @if (auth()->user()->isAdmin())

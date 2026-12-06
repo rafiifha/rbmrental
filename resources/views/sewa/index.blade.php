@@ -32,14 +32,14 @@
 
         <div id="live-hasil" data-live-region>
         <div class="table-wrap">
-            <table class="table">
+            <table class="table table-cards">
                 <thead>
                 <tr><th>Sewa</th><th>Mobil</th><th>Customer</th><th>Periode</th><th class="text-right">Biaya</th><th class="text-right">Aksi</th></tr>
                 </thead>
                 <tbody>
                 @forelse ($sewas as $s)
                     <tr>
-                        <td>
+                        <td class="max-md:order-1">
                             <p class="font-mono text-xs font-medium">{{ $s->id_sewa }}</p>
                             <div class="mt-1">
                                 @if ($s->isDipesan())
@@ -55,7 +55,7 @@
                                 @endif
                             </div>
                         </td>
-                        <td>
+                        <td class="max-md:order-3 max-md:col-span-2">
                             <div class="flex items-center gap-3">
                                 <img src="{{ $s->mobil?->gambarUrl() }}" alt="" class="size-10 rounded-lg border border-line bg-neutral-100 object-cover">
                                 <div>
@@ -64,7 +64,7 @@
                                 </div>
                             </div>
                         </td>
-                        <td>
+                        <td class="max-md:order-4" data-label="Customer">
                             <p>{{ $s->customer->nama_customer ?? '—' }}</p>
                             <p class="text-xs tabular-nums text-muted">{{ $s->customer->no_telpon ?? '' }}</p>
                             @if ($e = $s->pengingat->first())
@@ -77,11 +77,11 @@
                                 <p class="mt-1 inline-flex items-center gap-1 text-[11px] text-neutral-400"><i data-lucide="mail-x" class="size-3.5"></i>Tanpa email</p>
                             @endif
                         </td>
-                        <td class="whitespace-nowrap text-xs">
+                        <td class="whitespace-nowrap text-xs max-md:order-5 max-md:whitespace-normal" data-label="Periode">
                             <p class="{{ $s->belumDiambil() ? 'font-medium text-danger' : '' }}">{{ $s->mulai()->translatedFormat('D, d M Y · H:i') }}</p>
                             <p class="{{ $s->terlambat() ? 'font-medium text-danger' : 'text-muted' }}">→ {{ $s->batasKembali()->translatedFormat('D, d M Y · H:i') }}</p>
                         </td>
-                        <td class="whitespace-nowrap text-right">
+                        <td class="whitespace-nowrap text-right max-md:order-2">
                             <p class="font-medium tabular-nums">Rp {{ number_format($s->biayaSewa(), 0, ',', '.') }}</p>
                             <p class="text-xs text-muted">{{ $s->durasi_hari ?? 1 }} hari × {{ number_format($s->harga, 0, ',', '.') }}</p>
                             @if ($s->diskon > 0)<p class="text-xs text-muted" title="{{ $s->ket_diskon }}">diskon −{{ number_format($s->diskon, 0, ',', '.') }}</p>@endif
@@ -91,7 +91,7 @@
                                 <span class="badge badge-light mt-1">Belum bayar</span>
                             @endif
                         </td>
-                        <td>
+                        <td class="cell-actions max-md:order-6">
                             <div class="flex items-center justify-end gap-1">
                                 @if ($s->isDipesan())
                                     <form method="POST" action="{{ route('sewa.serahkan', $s) }}" data-confirm-title="Serahkan {{ $s->mobil?->merk }}?"

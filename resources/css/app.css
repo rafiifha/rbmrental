@@ -115,6 +115,21 @@
     .table tbody tr:last-child td { @apply border-b-0; }
     .table tbody tr { @apply transition-colors hover:bg-neutral-50; }
 
+    /* Tabel -> kartu di layar kecil (< md). Susunan sel diatur per halaman dengan utility max-md:
+       (mis. max-md:col-span-2, max-md:order-2). Sel dengan data-label diberi judul kecil. */
+    @media (width < 48rem) {
+        .table-cards thead { @apply hidden; }
+        .table-cards, .table-cards tbody { @apply block; }
+        .table-cards tbody tr { @apply grid grid-cols-2 gap-x-4 gap-y-3 border-b border-line/70 px-4 py-4 hover:bg-transparent; }
+        .table-cards tbody tr:last-child { @apply border-b-0; }
+        .table-cards tbody td { @apply block min-w-0 border-0 p-0 first:pl-0 last:pr-0; }
+        .table-cards tbody td[colspan] { @apply col-span-2; }
+        .table-cards tbody td[data-label]::before { content: attr(data-label); @apply mb-0.5 block font-sans text-[11px] font-medium text-muted; }
+        .table-cards .cell-actions { @apply col-span-2 -mx-4 -mb-4 mt-1 border-t border-line/70 bg-neutral-50/60 px-4 py-2.5; }
+        .table-cards .cell-actions > div { @apply justify-end; }
+        .table-cards .cell-actions .btn-primary { @apply flex-1; }
+    }
+
     /* Badge */
     .badge { @apply inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-medium whitespace-nowrap; }
     .badge::before { content: ''; @apply size-1.5 rounded-full bg-current; }
@@ -135,7 +150,7 @@
     .nav-section { @apply px-3 pt-5 pb-2 text-xs font-medium text-white/45; }
 
     /* Tab pilihan */
-    .tabs { @apply inline-flex max-w-full self-start overflow-x-auto rounded-xl bg-neutral-100 p-1 text-sm; }
+    .tabs { @apply inline-flex max-w-full self-start overflow-x-auto rounded-xl bg-neutral-100 p-1 text-sm [scrollbar-width:none] [&::-webkit-scrollbar]:hidden; }
     .tab { @apply flex shrink-0 items-center gap-1.5 rounded-lg px-3.5 py-1.5 font-medium text-muted transition hover:text-ink focus-visible:outline-2 focus-visible:outline-brand; }
     .tab.active { @apply bg-paper text-ink shadow-soft; }
     .count { @apply rounded-md bg-neutral-200/80 px-1.5 text-[11px] font-semibold tabular-nums text-neutral-700; }

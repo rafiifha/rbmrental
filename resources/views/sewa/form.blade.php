@@ -45,7 +45,7 @@
               dp: @js(old('dp', $sewa->dp ?: '')),
           })"
           @submit="if (!validasi()) $event.preventDefault()"
-          class="grid gap-6 lg:grid-cols-3">
+          class="grid gap-6 max-lg:pb-20 lg:grid-cols-3">
         @csrf
         @if ($edit) @method('PUT') @endif
         <input type="hidden" name="id_mobil" :value="mobil">
@@ -136,13 +136,13 @@
 
             {{-- 2. Mobil --}}
             <section class="card">
-                <div class="card-header">
-                    <h2 class="card-title flex items-center gap-2.5">
+                <div class="card-header flex-wrap gap-y-3">
+                    <h2 class="card-title flex items-center gap-2.5 whitespace-nowrap">
                         <span class="grid size-6 place-items-center rounded-full bg-brand text-xs text-white">2</span> Pilih mobil
                         <span class="text-xs font-normal text-muted" x-show="validRange" x-text="tersediaCount + ' dari ' + mobils.length + ' tersedia'"></span>
                         <span x-show="memuat" x-cloak><i data-lucide="loader-circle" class="size-4 animate-spin text-muted"></i></span>
                     </h2>
-                    <div class="input-group w-44 sm:w-56">
+                    <div class="input-group w-full sm:w-56">
                         <i data-lucide="search"></i>
                         <input type="search" x-model="qMobil" class="input h-9" placeholder="Cari mobil…">
                     </div>
@@ -275,7 +275,7 @@
         {{-- Ringkasan --}}
         <aside class="lg:sticky lg:top-24 lg:self-start">
             <div class="card overflow-hidden">
-                <div class="relative aspect-[16/9] bg-neutral-100">
+                <div class="relative aspect-[16/9] bg-neutral-100" :class="!selectedMobil && 'max-lg:hidden'">
                     <template x-if="selectedMobil?.img"><img :src="selectedMobil.img" alt="" class="size-full object-cover"></template>
                     <div x-show="!selectedMobil" class="grid size-full place-items-center text-neutral-300"><i data-lucide="car-front" class="size-10"></i></div>
                     <span x-show="!edit" class="badge absolute left-3 top-3" :class="modeEfektif === 'booking' ? 'badge-warn' : 'badge-info'"
@@ -334,6 +334,19 @@
                 </div>
             </div>
         </aside>
+
+        {{-- Bar bawah (HP): total + simpan tanpa harus scroll ke ringkasan --}}
+        <div class="fixed inset-x-0 bottom-0 z-30 flex items-center gap-3 border-t border-line bg-paper/95 px-4 py-3 backdrop-blur lg:hidden">
+            <div class="min-w-0 flex-1">
+                <p class="truncate text-xs text-muted" x-text="selectedMobil ? selectedMobil.merk + (validRange ? ' · ' + durasi + ' hari' : '') : 'Belum memilih mobil'"></p>
+                <p class="font-semibold tabular-nums" x-text="totalSewa ? rupiah(totalSewa) : '—'"></p>
+            </div>
+            <button class="btn btn-primary h-11 shrink-0" data-loading="Menyimpan..."
+                    :disabled="!validRange || dpLebih || (mobil && bentrokMobil[mobil]) || (customer && bentrokCustomer[customer])">
+                <i data-lucide="check"></i>
+                <span x-text="edit ? 'Simpan' : (modeEfektif === 'booking' ? 'Simpan booking' : 'Mulai sewa')"></span>
+            </button>
+        </div>
     </form>
 @endsection
 

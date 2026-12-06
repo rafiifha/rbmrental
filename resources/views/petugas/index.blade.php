@@ -8,13 +8,13 @@
     <div class="grid gap-6 lg:grid-cols-3">
         <div class="card lg:col-span-2">
             <div class="table-wrap">
-                <table class="table">
+                <table class="table table-cards">
                     <thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Keamanan</th><th></th></tr></thead>
                     <tbody>
                     @foreach ($petugas as $p)
                         @php($hashed = password_get_info((string) $p->password)['algo'] !== null)
                         <tr>
-                            <td>
+                            <td class="max-md:order-1">
                                 <div class="flex items-center gap-3">
                                     <span class="grid size-9 place-items-center rounded-full bg-neutral-100 text-xs font-semibold">
                                         {{ mb_strtoupper(mb_substr($p->nama_petugas, 0, 1)) }}
@@ -25,8 +25,8 @@
                                     </div>
                                 </div>
                             </td>
-                            <td class="font-mono text-xs">{{ '@'.$p->username }}</td>
-                            <td>
+                            <td class="font-mono text-xs max-md:order-3" data-label="Username">{{ '@'.$p->username }}</td>
+                            <td class="max-md:order-2 max-md:justify-self-end">
                                 @if ($p->is(auth()->user()) || ($p->isAdmin() && $jumlahAdmin <= 1))
                                     <span class="badge {{ $p->isAdmin() ? 'badge-dark' : 'badge-light' }}"
                                           @if ($p->isAdmin() && $jumlahAdmin <= 1) title="Admin terakhir tidak bisa diturunkan" @endif>{{ $p->isAdmin() ? 'Admin' : 'Petugas' }}</span>
@@ -40,14 +40,14 @@
                                     </form>
                                 @endif
                             </td>
-                            <td>
+                            <td class="max-md:order-4 max-md:text-right" data-label="Keamanan">
                                 @if ($hashed)
                                     <span class="badge badge-light">Password terenkripsi</span>
                                 @else
                                     <span class="badge badge-danger" title="Akan terenkripsi otomatis saat petugas ini login">Belum login sejak migrasi</span>
                                 @endif
                             </td>
-                            <td class="text-right">
+                            <td class="text-right max-md:order-5 max-md:col-span-2 max-md:empty:hidden">
                                 @unless ($p->is(auth()->user()) || ($p->isAdmin() && $jumlahAdmin <= 1))
                                     <form method="POST" action="{{ route('petugas.destroy', $p) }}" data-danger
                                           data-confirm-title="Hapus {{ $p->nama_petugas }}?" data-confirm="Petugas ini tidak akan bisa masuk lagi.">
