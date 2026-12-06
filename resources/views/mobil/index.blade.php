@@ -29,13 +29,13 @@
     @else
         <div class="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             @foreach ($mobils as $m)
-                <div class="card group flex flex-col overflow-hidden transition-shadow hover:shadow-lift">
+                <div class="card group flex flex-col overflow-hidden transition duration-200 hover:-translate-y-0.5 hover:border-neutral-300 hover:shadow-lift">
                     <div class="relative aspect-[4/3] overflow-hidden bg-neutral-100">
                         @if ($m->gambarUrl())
                             <img src="{{ $m->gambarUrl() }}" alt="{{ $m->merk }}" data-preview data-title="{{ $m->merk }} · {{ $m->no_plat }}"
                                  class="size-full cursor-zoom-in object-cover transition duration-500 group-hover:scale-105">
                         @else
-                            <div class="grid size-full place-items-center text-neutral-300"><i data-lucide="image" class="size-10"></i></div>
+                            <div class="grid size-full place-items-center bg-gradient-to-br from-neutral-100 to-brand-soft text-brand/30"><i data-lucide="car-front" class="size-12" stroke-width="1.25"></i></div>
                         @endif
                         <span class="badge absolute left-3 top-3 {{ $m->isTersedia() ? 'badge-ok' : 'badge-info' }}">
                             {{ $m->isTersedia() ? 'Tersedia' : 'Disewa' }}

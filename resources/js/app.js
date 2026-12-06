@@ -16,7 +16,7 @@ let iconQueued = false;
 new MutationObserver(() => {
     if (iconQueued) return;
     iconQueued = true;
-    requestAnimationFrame(() => { iconQueued = false; renderIcons(); });
+    requestAnimationFrame(() => { iconQueued = false; renderIcons(); cekGambarKosong(); hitungNaik(); });
 }).observe(document.documentElement, { childList: true, subtree: true });
 
 /* ------------------------------------------------------------------ *
@@ -129,6 +129,66 @@ document.addEventListener('click', e => {
     if (!img) return;
     Alpine.store('lightbox').title = img.dataset.title || img.alt || '';
     Alpine.store('lightbox').src = img.dataset.full || img.src;
+});
+
+/* ------------------------------------------------------------------ *
+ * Gambar pengganti: foto mobil/identitas yang kosong atau gagal dimuat
+ * diganti ilustrasi netral, bukan ikon gambar rusak.
+ * ------------------------------------------------------------------ */
+const GAMBAR_KOSONG = 'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 100"><rect width="160" height="100" fill="#edf2ee"/>
+     <g transform="translate(62 32) scale(1.5)" fill="none" stroke="#a9b7af" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+     <path d="m21 8-2 2-1.5-3.7A2 2 0 0 0 15.646 5H8.4a2 2 0 0 0-1.903 1.257L5 10 3 8"/><path d="M7 14h.01"/><path d="M17 14h.01"/>
+     <rect width="18" height="8" x="3" y="10" rx="2"/><path d="M5 18v2"/><path d="M19 18v2"/></g></svg>`);
+const pakaiPengganti = img => {
+    if (img.getAttribute('src') === GAMBAR_KOSONG) return;
+    img.classList.add('img-fallback');
+    img.src = GAMBAR_KOSONG;
+};
+document.addEventListener('error', e => { if (e.target instanceof HTMLImageElement) pakaiPengganti(e.target); }, true);
+const cekGambarKosong = () => document.querySelectorAll('img:not([src]), img[src=""]').forEach(pakaiPengganti);
+
+/* ------------------------------------------------------------------ *
+ * Garis progres di atas halaman saat berpindah halaman atau kirim form.
+ * ------------------------------------------------------------------ */
+const progres = () => document.getElementById('progress-bar');
+document.addEventListener('click', e => {
+    const a = e.target.closest('a[href]');
+    if (!a || e.defaultPrevented || e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return;
+    if (a.target === '_blank' || a.hasAttribute('download') || a.hasAttribute('data-live')) return;
+    const url = new URL(a.href, location.href);
+    if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search && url.hash)) return;
+    if (/\/(nota|csv)(\/|$|\?)/.test(url.pathname)) return; // unduhan, bukan pindah halaman
+    progres()?.classList.add('aktif');
+});
+document.addEventListener('submit', e => {
+    setTimeout(() => { if (!e.defaultPrevented && !e.target.matches('form[data-live]')) progres()?.classList.add('aktif'); });
+});
+window.addEventListener('pageshow', () => progres()?.classList.remove('aktif'));
+
+/* ------------------------------------------------------------------ *
+ * Angka menghitung naik saat pertama tampil: <span data-hitung="12">12</span>
+ * ------------------------------------------------------------------ */
+const hitungNaik = () => {
+    const kurangiGerak = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    document.querySelectorAll('[data-hitung]:not([data-dihitung])').forEach(el => {
+        el.dataset.dihitung = '1';
+        const target = Number(el.dataset.hitung) || 0;
+        if (kurangiGerak || target === 0) return;
+        const mulai = performance.now(), durasi = Math.min(900, 350 + target * 40);
+        const langkah = t => {
+            const p = Math.min(1, (t - mulai) / durasi), e = 1 - Math.pow(1 - p, 3);
+            el.textContent = Math.round(target * e).toLocaleString('id-ID');
+            if (p < 1) requestAnimationFrame(langkah);
+        };
+        requestAnimationFrame(langkah);
+    });
+};
+
+/* Sidebar bisa diciutkan di desktop; pilihan disimpan di browser. */
+Alpine.store('sidebar', {
+    ciut: localStorage.getItem('sidebar-ciut') === '1',
+    toggle() { this.ciut = !this.ciut; localStorage.setItem('sidebar-ciut', this.ciut ? '1' : '0'); },
 });
 
 /* Format rupiah untuk komponen Alpine. */
@@ -279,6 +339,8 @@ window.Alpine = Alpine;
 
 document.addEventListener('DOMContentLoaded', () => {
     renderIcons();
+    cekGambarKosong();
+    hitungNaik();
     (window.__flash || []).forEach((t, i) => setTimeout(() => window.toast.show(t), 150 + i * 120));
 });
 

@@ -39,11 +39,11 @@
                         @endif
                     @endforeach
                 </div>
-                <div class="-m-1 mt-4 grid max-h-80 grid-cols-2 content-start gap-2.5 overflow-y-auto p-1 sm:grid-cols-3 xl:grid-cols-4">
+                <div class="-m-1 mt-4 grid max-h-72 grid-cols-2 content-start gap-2.5 overflow-y-auto p-1 sm:grid-cols-3 xl:grid-cols-4">
                     <template x-for="m in mobil" :key="m.id">
                         <button type="button" @click="pilih = m.id" :aria-pressed="pilih === m.id"
-                                class="rounded-xl p-3 text-left transition focus-visible:outline-2 focus-visible:outline-lime"
-                                :class="[pilih === m.id ? 'bg-white/20 ring-2 ring-lime' : 'bg-white/7 hover:bg-white/14', filter && filter !== m.status ? 'opacity-30' : '']">
+                                class="rounded-xl p-3 text-left transition duration-200 hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-lime active:translate-y-0"
+                                :class="[pilih === m.id ? 'bg-white/18 ring-2 ring-lime' : 'bg-white/7 hover:bg-white/12', filter && filter !== m.status ? 'opacity-30' : '']">
                             <span class="flex items-center justify-between gap-2">
                                 <span class="plate !border-transparent" x-text="m.plat"></span>
                                 <span class="size-2.5 shrink-0 rounded-full" :class="{ siap: 'bg-lime', disewa: 'bg-sky-300', terlambat: 'bg-red-400', ditahan: 'bg-white/40' }[m.status]"></span>
@@ -53,12 +53,40 @@
                         </button>
                     </template>
                 </div>
+
+                {{-- Pekerjaan hari ini --}}
+                <div class="mt-auto grid grid-cols-2 gap-2.5 border-t border-white/10 pt-5 sm:grid-cols-4">
+                    @foreach ([
+                        ['Perlu diserahkan', $hariIni['ambil'], 'key-round', route('sewa.index', ['tab' => 'booking']), 'text-amber-300'],
+                        ['Kembali hari ini', $hariIni['kembali'], 'undo-2', route('sewa.index'), 'text-sky-300'],
+                        ['Terlambat', $hariIni['terlambat'], 'clock', route('sewa.index', ['tab' => 'terlambat']), 'text-red-300'],
+                        ['Booking', $jumlahBooking, 'calendar-days', route('kalender'), 'text-lime'],
+                    ] as [$label, $nilai, $icon, $url, $warna])
+                        <a href="{{ $url }}" class="group rounded-xl p-2.5 transition duration-200 hover:bg-white/8 sm:p-3 focus-visible:outline-2 focus-visible:outline-lime">
+                            <span class="flex items-center justify-between">
+                                <span class="text-2xl font-semibold tabular-nums tracking-tight {{ $nilai ? '' : 'text-white/40' }}" data-hitung="{{ $nilai }}">{{ $nilai }}</span>
+                                <i data-lucide="arrow-up-right" class="size-4 text-white/60 opacity-0 transition group-hover:opacity-100"></i>
+                            </span>
+                            <span class="mt-0.5 flex items-start gap-1.5 text-xs leading-4 text-white/60">
+                                <i data-lucide="{{ $icon }}" class="size-3.5 shrink-0 {{ $nilai ? $warna : '' }}"></i> {{ $label }}
+                            </span>
+                        </a>
+                    @endforeach
+                </div>
             </div>
 
             <template x-if="terpilih">
-                <div class="flex flex-col self-start overflow-hidden rounded-2xl bg-paper text-ink" aria-live="polite">
-                    <div class="aspect-[16/9] bg-neutral-100">
-                        <template x-if="terpilih.img"><img :src="terpilih.img" :alt="terpilih.merk" class="size-full object-cover"></template>
+                <div class="flex flex-col self-start overflow-hidden rounded-2xl bg-paper text-ink shadow-pop" aria-live="polite">
+                    <div class="relative aspect-[16/9] overflow-hidden bg-gradient-to-br from-neutral-100 to-brand-soft">
+                        <template x-if="terpilih.img"><img :src="terpilih.img" :alt="terpilih.merk" class="size-full object-cover" x-transition.opacity></template>
+                        <template x-if="!terpilih.img">
+                            <span class="absolute inset-0 grid place-items-center text-brand/35"><i data-lucide="car-front" class="size-14" stroke-width="1.25"></i></span>
+                        </template>
+                        <span class="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-paper/90 px-2.5 py-1 text-xs font-medium shadow-soft backdrop-blur"
+                              :class="{ siap: 'text-brand', disewa: 'text-info', terlambat: 'text-danger', ditahan: 'text-muted' }[terpilih.status]">
+                            <span class="size-1.5 rounded-full bg-current"></span>
+                            <span x-text="{ siap: 'Siap disewa', disewa: 'Sedang disewa', terlambat: 'Terlambat', ditahan: 'Ditahan' }[terpilih.status]"></span>
+                        </span>
                     </div>
                     <div class="p-4">
                         <div class="flex items-start justify-between gap-2">
@@ -78,25 +106,7 @@
         @endif
     </section>
 
-    {{-- Pekerjaan hari ini --}}
-    <div class="mt-4 grid grid-cols-2 gap-4 lg:grid-cols-4">
-        @foreach ([
-            ['Perlu diserahkan', $hariIni['ambil'], 'key-round', route('sewa.index', ['tab' => 'booking']), 'bg-warn-soft text-warn'],
-            ['Kembali hari ini', $hariIni['kembali'], 'undo-2', route('sewa.index'), 'bg-info-soft text-info'],
-            ['Terlambat kembali', $hariIni['terlambat'], 'clock', route('sewa.index', ['tab' => 'terlambat']), 'bg-red-50 text-danger'],
-            ['Booking', $jumlahBooking, 'calendar-days', route('kalender'), 'bg-brand-soft text-brand'],
-        ] as [$label, $nilai, $icon, $url, $warna])
-            <a href="{{ $url }}" class="card flex items-center gap-3.5 p-4 transition hover:border-neutral-300 hover:shadow-lift">
-                <span class="grid size-11 shrink-0 place-items-center rounded-xl {{ $nilai ? $warna : 'bg-neutral-100 text-neutral-400' }}"><i data-lucide="{{ $icon }}" class="size-5"></i></span>
-                <span class="min-w-0">
-                    <span class="block text-2xl font-semibold leading-7 tracking-tight">{{ $nilai }}</span>
-                    <span class="block text-xs leading-4 text-muted">{{ $label }}</span>
-                </span>
-            </a>
-        @endforeach
-    </div>
-
-    <div class="mt-6 grid gap-6 xl:grid-cols-5">
+    <div class="mt-6 grid items-start gap-6 xl:grid-cols-5">
         {{-- Jadwal terdekat --}}
         <section class="card xl:col-span-3" x-data="{ tab: '{{ $jatuhTempo->isEmpty() && $booking->isNotEmpty() ? 'ambil' : 'kembali' }}' }">
             <div class="card-header flex-wrap">

@@ -9,7 +9,11 @@
     @include('partials.flash')
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
-<body class="h-full" x-data="{ nav: false }" @keydown.escape.window="nav = false">
+<body class="h-full" x-data="{ nav: false }" @keydown.escape.window="nav = false"
+      x-effect="document.body.classList.toggle('sidebar-ciut', $store.sidebar.ciut)">
+<div id="progress-bar" class="progress-bar" aria-hidden="true"></div>
+{{-- Pulihkan status sidebar sebelum Alpine jalan, agar tidak "melompat" saat halaman dibuka --}}
+<script>if (localStorage.getItem('sidebar-ciut') === '1') document.body.classList.add('sidebar-ciut');</script>
 
 @php
     $menu = [
@@ -35,23 +39,29 @@
 <div x-cloak x-show="nav" x-transition.opacity class="fixed inset-0 z-40 bg-black/50 backdrop-blur-sm lg:hidden" @click="nav = false"></div>
 
 {{-- Sidebar --}}
-<aside class="fixed inset-y-0 left-0 z-50 vt-sidebar flex w-64 flex-col bg-pine text-white transition-transform duration-300 lg:translate-x-0"
+<aside class="sidebar fixed inset-y-0 left-0 z-50 vt-sidebar flex w-64 flex-col bg-pine text-white transition-[transform,width] duration-300 ease-(--ease-out-soft) lg:translate-x-0"
        :class="nav ? 'translate-x-0' : '-translate-x-full'">
-    <a href="{{ route('dashboard') }}" class="flex h-16 items-center gap-3 px-6">
-        <span class="grid size-8 place-items-center rounded-lg bg-lime text-pine"><i data-lucide="car" class="size-[18px]"></i></span>
-        <span class="text-[15px] font-semibold tracking-tight">Rent Wheels</span>
-    </a>
+    <div class="flex h-16 items-center gap-3 px-6 [.sidebar-ciut_&]:lg:justify-center [.sidebar-ciut_&]:lg:px-0">
+        <a href="{{ route('dashboard') }}" class="flex min-w-0 items-center gap-3 rounded-lg focus-visible:outline-2 focus-visible:outline-lime">
+            <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-lime text-pine"><i data-lucide="car" class="size-[18px]"></i></span>
+            <span class="sidebar-teks truncate text-[15px] font-semibold tracking-tight">Rent Wheels</span>
+        </a>
+        <button type="button" class="ml-auto grid size-8 place-items-center rounded-lg text-white/50 transition hover:bg-white/10 hover:text-white lg:hidden" @click="nav = false" aria-label="Tutup menu">
+            <i data-lucide="x" class="size-[18px]"></i>
+        </button>
+    </div>
 
-    <nav class="flex-1 overflow-y-auto px-3 pb-4">
+    <nav class="flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4">
         @foreach ($menu as [$section, $items])
-            <div class="nav-section">{{ $section }}</div>
+            <div class="nav-section"><span class="sidebar-teks">{{ $section }}</span></div>
             <div class="space-y-0.5">
                 @foreach ($items as [$route, $pattern, $icon, $label])
-                    <a href="{{ route($route) }}" class="nav-link {{ request()->routeIs(...explode('|', $pattern)) ? 'active' : '' }}">
+                    <a href="{{ route($route) }}" class="nav-link {{ request()->routeIs(...explode('|', $pattern)) ? 'active' : '' }}"
+                       :data-tip="$store.sidebar.ciut ? @js($label) : null" data-tip-side="right" aria-label="{{ $label }}">
                         <i data-lucide="{{ $icon }}"></i>
-                        <span class="flex-1">{{ $label }}</span>
+                        <span class="sidebar-teks flex-1">{{ $label }}</span>
                         @if ($route === 'sewa.index' && $sewaAktifCount)
-                            <span class="rounded-md bg-white/12 px-1.5 text-[11px] tabular-nums [.active_&]:bg-pine [.active_&]:text-white">{{ $sewaAktifCount }}</span>
+                            <span class="nav-count rounded-md bg-white/12 px-1.5 text-[11px] font-semibold tabular-nums">{{ $sewaAktifCount }}</span>
                         @endif
                     </a>
                 @endforeach
@@ -59,16 +69,22 @@
         @endforeach
     </nav>
 
-    <div class="border-t border-white/10 p-3">
-        <a href="{{ route('sewa.create') }}" class="btn btn-lime w-full">
-            <i data-lucide="plus"></i> Sewa baru
+    <div class="space-y-2 border-t border-white/10 p-3">
+        <a href="{{ route('sewa.create') }}" class="btn btn-lime w-full [.sidebar-ciut_&]:lg:px-0"
+           :data-tip="$store.sidebar.ciut ? 'Sewa baru' : null" data-tip-side="right" aria-label="Sewa baru">
+            <i data-lucide="plus"></i> <span class="sidebar-teks">Sewa baru</span>
         </a>
+        <button type="button" @click="$store.sidebar.toggle()" class="hidden h-9 w-full items-center gap-3 rounded-xl px-3 text-xs font-medium text-white/50 transition hover:bg-white/6 hover:text-white lg:flex [.sidebar-ciut_&]:justify-center [.sidebar-ciut_&]:px-0"
+                :aria-label="$store.sidebar.ciut ? 'Lebarkan menu' : 'Ciutkan menu'" :data-tip="$store.sidebar.ciut ? 'Lebarkan menu' : null" data-tip-side="right">
+            <i data-lucide="panel-left-close" class="size-[18px] shrink-0 transition-transform duration-300 [.sidebar-ciut_&]:rotate-180"></i>
+            <span class="sidebar-teks">Ciutkan menu</span>
+        </button>
     </div>
 </aside>
 
-<div class="lg:pl-64">
+<div class="konten transition-[padding] duration-300 ease-(--ease-out-soft) lg:pl-64">
     {{-- Topbar --}}
-    <header class="vt-topbar sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line bg-paper px-4 sm:px-8">
+    <header class="vt-topbar sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line/80 bg-paper/80 px-4 backdrop-blur-xl backdrop-saturate-150 sm:px-8">
         <button type="button" class="btn btn-ghost btn-icon -ml-2 lg:hidden" @click="nav = true" aria-label="Buka menu">
             <i data-lucide="menu"></i>
         </button>
@@ -109,20 +125,22 @@
     </header>
 
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-8">
-        <div class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-            <div>
+        <div class="rise mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+            <div class="min-w-0">
                 @hasSection('back')
-                    <a href="@yield('back')" class="mb-3 inline-flex items-center gap-1.5 text-sm text-muted hover:text-ink">
-                        <i data-lucide="arrow-left" class="size-4"></i> Kembali
+                    <a href="@yield('back')" class="group mb-3 inline-flex items-center gap-1.5 rounded-lg text-sm font-medium text-muted transition hover:text-ink">
+                        <i data-lucide="arrow-left" class="size-4 transition-transform group-hover:-translate-x-0.5"></i> Kembali
                     </a>
                 @endif
-                <h1 class="text-2xl font-semibold tracking-tight">@yield('heading')</h1>
-                @hasSection('subheading')<p class="mt-1 text-sm text-muted">@yield('subheading')</p>@endif
+                <h1 class="text-[1.65rem] font-semibold leading-tight tracking-[-0.02em]">@yield('heading')</h1>
+                @hasSection('subheading')<p class="mt-1.5 max-w-2xl text-sm text-muted">@yield('subheading')</p>@endif
             </div>
             <div class="flex flex-wrap items-center gap-2">@yield('actions')</div>
         </div>
 
-        @yield('content')
+        <div class="rise" style="--i: 2">
+            @yield('content')
+        </div>
     </main>
 </div>
 
