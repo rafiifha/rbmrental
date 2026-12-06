@@ -112,8 +112,15 @@
                         </td>
                     </tr>
                 </table>
-                @if ($jenis === P::NOTA && $sewa->bayar > 0)
-                    <p style="margin:10px 0 0;font-size:13px;color:#737373;text-align:right;">Dibayar {{ $rp($sewa->bayar) }} · Kembalian {{ $rp($sewa->uang_kembali) }}</p>
+                @if ($jenis === P::NOTA && ($sewa->bayar > 0 || $sewa->dp > 0))
+                    <p style="margin:10px 0 0;font-size:13px;color:#737373;text-align:right;">
+                        @if ($sewa->dp > 0)DP {{ $rp($sewa->dp) }} · @endif
+                        Dibayar {{ $rp($sewa->bayar) }} · Kembalian {{ $rp($sewa->uang_kembali) }}
+                    </p>
+                @elseif ($jenis !== P::NOTA && $sewa->dp > 0)
+                    <p style="margin:10px 0 0;font-size:13px;color:#737373;text-align:right;">
+                        Uang muka diterima {{ $rp($sewa->dp) }} · Sisa {{ $rp(max(0, $sewa->biayaSewa() + ($jenis === P::TERLAMBAT ? ($estimasiDenda['denda'] ?? 0) : 0) - $sewa->dp)) }} dibayar saat pengembalian
+                    </p>
                 @endif
             </td></tr>
 

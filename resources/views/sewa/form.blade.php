@@ -42,6 +42,7 @@
               ] : null),
               batasLangsung: {{ (int) config('rental.serah_terima_menit') }},
               urlCek: @js(route('sewa.ketersediaan')), aturanDiskon: @js($aturanDiskon),
+              dp: @js(old('dp', $sewa->dp ?: '')),
           })"
           @submit="if (!validasi()) $event.preventDefault()"
           class="grid gap-6 lg:grid-cols-3">
@@ -301,12 +302,32 @@
                         </span>
                     </div>
                     <p x-show="saranDiskon" x-cloak class="mt-2 rounded-lg bg-neutral-100 px-3 py-2 text-xs text-neutral-700" x-text="saranDiskon"></p>
+
+                    {{-- Uang muka --}}
+                    <div class="mt-4 border-t border-line pt-4">
+                        <div class="flex items-center justify-between">
+                            <label class="label !mb-0" for="dp">Uang muka (DP) <span class="font-normal text-muted">· opsional</span></label>
+                            <button type="button" x-show="selectedMobil && validRange" class="text-xs font-medium text-brand hover:underline"
+                                    @click="dp = Math.round(totalSewa / 2 / 1000) * 1000">50%</button>
+                        </div>
+                        <div class="relative mt-1.5">
+                            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">Rp</span>
+                            <input id="dp" name="dp" type="number" min="0" step="1000" x-model="dp" placeholder="0"
+                                   class="input pl-10 tabular-nums @error('dp') input-invalid @enderror" :class="dpLebih && 'input-invalid'">
+                        </div>
+                        @error('dp')<p class="error">{{ $message }}</p>@enderror
+                        <p x-show="dpLebih" x-cloak class="error">DP melebihi total sewa.</p>
+                        <div x-show="Number(dp) > 0 && !dpLebih && selectedMobil && validRange" x-cloak class="mt-2 flex justify-between text-sm">
+                            <span class="text-muted">Sisa dibayar saat kembali</span>
+                            <span class="font-medium tabular-nums" x-text="rupiah(totalSewa - Number(dp))"></span>
+                        </div>
+                    </div>
                     <p class="mt-3 text-xs leading-5 text-muted">
                         Jeda antar sewa {{ config('rental.jeda_menit') }} menit. Toleransi telat {{ config('rental.toleransi_menit') }} menit, lalu denda
                         {{ config('rental.denda_per_jam_persen') + 0 }}%/jam (maks. 1× harga per hari).
                     </p>
                     <button class="btn btn-primary mt-5 h-11 w-full" data-loading="Menyimpan..."
-                            :disabled="!validRange || (mobil && bentrokMobil[mobil]) || (customer && bentrokCustomer[customer])">
+                            :disabled="!validRange || dpLebih || (mobil && bentrokMobil[mobil]) || (customer && bentrokCustomer[customer])">
                         <i data-lucide="check"></i>
                         <span x-text="edit ? 'Simpan perubahan' : (modeEfektif === 'booking' ? 'Simpan booking' : 'Mulai sewa')"></span>
                     </button>
@@ -337,6 +358,8 @@
                 get selesaiDate() { return new Date(`${this.tglKembali}T${this.jamKembali || '00:00'}`) },
                 get jamTotal() { return (this.selesaiDate - this.mulaiDate) / 36e5 },
                 get validRange() { return this.jamTotal > 0 },
+                get totalSewa() { return this.selectedMobil && this.validRange ? this.bruto - this.diskon.nominal : 0 },
+                get dpLebih() { return Number(this.dp) > 0 && this.totalSewa > 0 && Number(this.dp) > this.totalSewa },
                 get durasi() { return Math.max(1, Math.ceil(Math.round(this.jamTotal * 60) / 1440)) },
                 /** Mode otomatis: jadwal jauh di depan = booking, kecuali dipilih manual. */
                 get modeEfektif() {

@@ -37,13 +37,13 @@ class LaporanController extends Controller
             $out = fopen('php://output', 'w');
             fwrite($out, "\xEF\xBB\xBF"); // BOM agar Excel membaca UTF-8
             fputcsv($out, ['ID Sewa', 'Customer', 'Mobil', 'No Plat', 'Tgl Sewa', 'Batas Kembali', 'Dikembalikan',
-                'Durasi (hari)', 'Harga/hari', 'Biaya Sewa', 'Denda', 'Biaya Kerusakan', 'Total', 'Status'], ';');
+                'Durasi (hari)', 'Harga/hari', 'Biaya Sewa', 'Denda', 'Biaya Kerusakan', 'Total', 'DP', 'Status Bayar', 'Status'], ';');
             foreach ($rows as $s) {
                 fputcsv($out, [
                     $s->id_sewa, $s->customer->nama_customer ?? '', $s->mobil->merk ?? '', $s->mobil->no_plat ?? '',
                     $s->mulai()->format('Y-m-d H:i'), $s->batasKembali()->format('Y-m-d H:i'),
                     $s->tgl_pengembalian ? $s->tgl_pengembalian->format('Y-m-d').' '.substr((string) $s->jam_pengembalian, 0, 5) : '',
-                    $s->durasi_hari, $s->harga, $s->biayaSewa(), $s->denda, $s->biaya_kerusakan, $s->total(), $s->statusLabel(),
+                    $s->durasi_hari, $s->harga, $s->biayaSewa(), $s->denda, $s->biaya_kerusakan, $s->total(), $s->dp, $s->isBatal() ? '' : $s->statusBayar(), $s->statusLabel(),
                 ], ';');
             }
             fclose($out);

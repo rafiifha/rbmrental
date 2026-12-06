@@ -30,7 +30,7 @@ Route::middleware('auth')->group(function () {
     Route::resource('mobil', MobilController::class)->except('show', 'destroy')->parameters(['mobil' => 'mobil']);
 
     Route::get('sewa/ketersediaan', [SewaController::class, 'ketersediaan'])->name('sewa.ketersediaan');
-    Route::resource('sewa', SewaController::class)->except('show')->parameters(['sewa' => 'sewa']);
+    Route::resource('sewa', SewaController::class)->except('show', 'destroy')->parameters(['sewa' => 'sewa']);
     Route::post('sewa/{sewa}/serahkan', [SewaController::class, 'serahkan'])->name('sewa.serahkan');
     Route::post('sewa/{sewa}/batal', [SewaController::class, 'batal'])->name('sewa.batal');
     Route::post('sewa/{sewa}/email', [SewaController::class, 'kirimEmail'])->name('sewa.email')->middleware('throttle:20,1');
@@ -57,5 +57,6 @@ Route::middleware('auth')->group(function () {
         Route::post('petugas/tes-email', [PetugasController::class, 'tesEmail'])->name('petugas.tes-email')->middleware('throttle:5,1');
         Route::delete('customer/{customer}', [CustomerController::class, 'destroy'])->name('customer.destroy');
         Route::delete('mobil/{mobil}', [MobilController::class, 'destroy'])->name('mobil.destroy');
+        Route::delete('sewa/{sewa}', [SewaController::class, 'destroy'])->name('sewa.destroy');
     });
 });

@@ -8,7 +8,7 @@
 @section('content')
     <form method="POST" action="{{ route('pengembalian.store', $sewa) }}" enctype="multipart/form-data" class="grid gap-6 lg:grid-cols-5"
           x-data="kembaliForm({
-              harga: {{ (float) $sewa->harga }}, biaya: {{ $sewa->biayaSewa() }},
+              harga: {{ (float) $sewa->harga }}, biaya: {{ $sewa->biayaSewa() }}, dp: {{ (int) $sewa->dp }},
               batas: @js($sewa->batasKembali()->format('Y-m-d\TH:i:s')),
               toleransi: {{ (int) config('rental.toleransi_menit') }},
               perJam: {{ (float) config('rental.denda_per_jam_persen') / 100 }},
@@ -17,7 +17,7 @@
               bayar: @js(old('bayar', '')), kerusakan: @js(old('biaya_kerusakan', '')),
           })"
           data-confirm-title="Proses pengembalian?" data-confirm-text="Ya, proses"
-          :data-confirm="'Total yang dibayar ' + rupiah(total) + '. Mobil akan kembali berstatus tersedia.'">
+          :data-confirm="(dp > 0 ? 'Sisa yang dibayar ' + rupiah(sisa) + ' (total ' + rupiah(total) + ', DP ' + rupiah(dp) + ')' : 'Total yang dibayar ' + rupiah(total)) + '. Mobil akan kembali berstatus tersedia.'">
         @csrf
 
         {{-- Detail sewa --}}
@@ -144,8 +144,18 @@
                     </div>
                     <div class="flex items-end justify-between border-t border-line pt-4">
                         <dt class="font-medium">Total</dt>
-                        <dd class="text-3xl font-semibold tracking-tight tabular-nums" x-text="rupiah(total)"></dd>
+                        <dd class="tabular-nums" :class="dp > 0 ? 'text-lg font-medium' : 'text-3xl font-semibold tracking-tight'" x-text="rupiah(total)"></dd>
                     </div>
+                    @if ($sewa->dp > 0)
+                        <div class="flex justify-between">
+                            <dt class="text-muted">Uang muka (DP)</dt>
+                            <dd class="tabular-nums text-brand" x-text="'− ' + rupiah(dp)"></dd>
+                        </div>
+                        <div class="flex items-end justify-between border-t border-line pt-4">
+                            <dt class="font-medium">Sisa tagihan</dt>
+                            <dd class="text-3xl font-semibold tracking-tight tabular-nums" x-text="rupiah(sisa)"></dd>
+                        </div>
+                    @endif
                 </dl>
 
                 <div class="mt-6">
@@ -153,10 +163,10 @@
                     <div class="relative">
                         <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sm text-muted">Rp</span>
                         <input id="bayar" name="bayar" type="number" min="0" step="1000" x-model="bayar"
-                               class="input h-12 pl-10 text-lg tabular-nums @error('bayar') input-invalid @enderror" :placeholder="Math.round(total)">
+                               class="input h-12 pl-10 text-lg tabular-nums @error('bayar') input-invalid @enderror" :placeholder="Math.round(sisa)">
                     </div>
                     <div class="mt-2 flex flex-wrap gap-1.5">
-                        <button type="button" class="btn btn-secondary btn-sm" @click="bayar = Math.round(total)">Uang pas</button>
+                        <button type="button" class="btn btn-secondary btn-sm" @click="bayar = Math.round(sisa)">Uang pas</button>
                         <template x-for="n in pecahan" :key="n">
                             <button type="button" class="btn btn-secondary btn-sm tabular-nums" @click="bayar = n" x-text="rupiah(n)"></button>
                         </template>
@@ -165,7 +175,7 @@
                     <div class="mt-4 flex justify-between rounded-xl bg-neutral-50 px-4 py-3 text-sm" x-show="bayar !== ''">
                         <span class="text-muted">Kembalian</span>
                         <span class="font-semibold tabular-nums" :class="kurang && 'text-danger'"
-                              x-text="kurang ? 'Kurang ' + rupiah(total - bayar) : rupiah(bayar - total)"></span>
+                              x-text="kurang ? 'Kurang ' + rupiah(sisa - bayar) : rupiah(bayar - sisa)"></span>
                     </div>
                 </div>
 
@@ -201,7 +211,8 @@
                 get denda() { return this.rincian.denda },
                 get biayaRusak() { return Math.max(0, Number(this.kerusakan) || 0) },
                 get total() { return this.biaya + this.denda + this.biayaRusak },
-                get kurang() { return this.bayar !== '' && Number(this.bayar) < this.total },
+                get sisa() { return Math.max(0, this.total - this.dp) },
+                get kurang() { return this.bayar !== '' && Number(this.bayar) < this.sisa },
                 get status() {
                     const m = this.menit;
                     if (isNaN(m)) return '—';
@@ -219,7 +230,7 @@
                     return parts.join(' + ');
                 },
                 get pecahan() {
-                    const t = this.total, opsi = new Set();
+                    const t = this.sisa, opsi = new Set();
                     [50000, 100000].forEach(s => opsi.add(Math.ceil(t / s) * s));
                     opsi.add(Math.ceil(t / 500000) * 500000);
                     return [...opsi].filter(n => n > Math.round(t)).sort((a, b) => a - b).slice(0, 3);

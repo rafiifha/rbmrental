@@ -980,4 +980,77 @@ class RentalTest extends TestCase
 
         $this->get('/laporan?status=Selesai')->assertSee('Rp 600.000');
     }
+
+    public function test_dp_dikurangkan_dari_tagihan_saat_pengembalian(): void
+    {
+        $m = $this->mobil();
+        $c = $this->customer();
+        $sewa = $this->buatSewa($m, $c, ['dp' => 200000]);
+        $this->assertSame(200000, $sewa->dp);
+        $this->assertSame('DP', $sewa->statusBayar());
+        $this->get('/sewa')->assertSee('DP 200.000');
+
+        // DP tidak boleh melebihi biaya sewa (2 hari x 300rb = 600rb).
+        $this->post('/sewa', $this->sewaPayload($this->mobil(['no_plat' => 'B 2 C']), $this->customer(2), ['dp' => 700000]))
+            ->assertSessionHasErrors('dp');
+        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['dp' => 600001]))->assertSessionHasErrors('dp');
+
+        // DP bisa ditambah lewat ubah sewa.
+        $this->put("/sewa/{$sewa->id_sewa}", $this->sewaPayload($m, $c, ['dp' => 250000]))->assertSessionHasNoErrors();
+        $sewa->refresh();
+        $this->assertSame(250000, $sewa->dp);
+        $this->assertEquals(350000, $sewa->sisaTagihan());
+        $this->get("/sewa/{$sewa->id_sewa}/kembali")->assertOk()->assertSee('Sisa tagihan');
+
+        // Saat kembali tepat waktu: yang ditagih hanya sisa 350rb.
+        $kembali = ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '10:00'];
+        $this->post("/sewa/{$sewa->id_sewa}/kembali", [...$kembali, 'bayar' => 300000])->assertSessionHasErrors('bayar');
+        $this->post("/sewa/{$sewa->id_sewa}/kembali", [...$kembali, 'bayar' => 400000])->assertSessionHasNoErrors();
+
+        $sewa->refresh();
+        $this->assertTrue($sewa->isSelesai());
+        $this->assertEquals(600000, $sewa->total());
+        $this->assertEquals(400000, $sewa->bayar);
+        $this->assertEquals(50000, $sewa->uang_kembali);
+        $this->assertEquals(600000, $sewa->totalDibayar());
+        $this->assertSame('Lunas', $sewa->statusBayar());
+
+        $this->get("/laporan/{$sewa->id_sewa}/nota")->assertOk();
+        $csv = $this->get('/laporan/csv?status=Selesai')->assertOk()->streamedContent();
+        $this->assertStringContainsString(';250000;Lunas;Selesai', $csv);
+        $this->get('/laporan')->assertSee('termasuk DP Rp 250.000');
+    }
+
+    public function test_dp_tanpa_bayar_tambahan_dan_batal_tetap_mencatat_dp(): void
+    {
+        // DP penuh + tepat waktu: tidak perlu bayar lagi.
+        $lunas = $this->buatSewa(null, null, ['dp' => 600000]);
+        $this->post("/sewa/{$lunas->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '10:00'])
+            ->assertSessionHasNoErrors();
+        $this->assertEquals(0, $lunas->fresh()->bayar);
+        $this->assertEquals(0, $lunas->fresh()->uang_kembali);
+
+        // DP penuh tapi terlambat: denda tetap ditagih.
+        $telat = $this->buatSewa($this->mobil(['no_plat' => 'B 3 C']), $this->customer(2), ['dp' => 600000]);
+        $this->post("/sewa/{$telat->id_sewa}/kembali", ['tgl_pengembalian' => '2026-12-03', 'jam_pengembalian' => '12:00', 'bayar' => 0])
+            ->assertSessionHasErrors('bayar');
+
+        $batal = $this->buatSewa($this->mobil(['no_plat' => 'B 4 C']), $this->customer(3), ['dp' => 100000]);
+        $this->post("/sewa/{$batal->id_sewa}/batal")->assertSessionHas('toast', fn ($t) => str_contains($t['message'], 'DP Rp 100.000'));
+        $this->assertSame(100000, $batal->fresh()->dp);
+        $this->assertTrue($batal->fresh()->isBatal());
+    }
+
+    public function test_hapus_transaksi_khusus_admin(): void
+    {
+        $sewa = $this->buatSewa();
+        $biasa = Petugas::create(['id_petugas' => 2, 'nama_petugas' => 'Biasa', 'username' => 'biasa', 'password' => Hash::make('rahasia123')]);
+
+        $this->actingAs($biasa)->delete("/sewa/{$sewa->id_sewa}");
+        $this->assertNotNull(Sewa::find($sewa->id_sewa));
+        $this->get('/laporan')->assertOk()->assertDontSee('value="DELETE"', false);
+
+        $this->actingAs($this->petugas)->delete("/sewa/{$sewa->id_sewa}");
+        $this->assertNull(Sewa::find($sewa->id_sewa));
+    }
 }

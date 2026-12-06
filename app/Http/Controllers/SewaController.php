@@ -85,9 +85,12 @@ class SewaController extends Controller
             $mobil = Mobil::lockForUpdate()->findOrFail($data['id_mobil']);
             $this->pastikanTersedia($data);
 
+            $biaya = $this->biaya($data, $mobil->harga, (int) $data['id_customer']);
+            $this->pastikanDp($data, $biaya);
+
             $sewa = Sewa::create([
                 ...$data,
-                ...$this->biaya($data, $mobil->harga, (int) $data['id_customer']),
+                ...$biaya,
                 'id_sewa' => Sewa::nextId(),
                 'status' => $booking ? Sewa::DIPESAN : Sewa::TIDAK_SELESAI,
             ]);
@@ -107,6 +110,7 @@ class SewaController extends Controller
             'message' => ($booking ? 'Diambil '.$sewa->mulai()->translatedFormat('l, d M H:i').' · ' : '')
                 .$sewa->durasi_hari.' hari · Rp '.number_format($sewa->subtotal, 0, ',', '.')
                 .($sewa->diskon > 0 ? ' (diskon '.$sewa->ket_diskon.')' : '')
+                .($sewa->dp > 0 ? ' · DP Rp '.number_format($sewa->dp, 0, ',', '.') : '')
                 .self::keteranganEmail($email, $sewa),
             ...($booking ? [] : ['action' => ['label' => 'Foto kondisi', 'url' => route('kondisi.show', $sewa)], 'duration' => 10000]),
         ]);
@@ -145,7 +149,9 @@ class SewaController extends Controller
                 $baru->update(['status' => Mobil::DISEWA]);
             }
 
-            $sewa->update([...$data, ...$this->biaya($data, $gantiMobil ? $baru->harga : $sewa->harga, (int) $data['id_customer'])]);
+            $biaya = $this->biaya($data, $gantiMobil ? $baru->harga : $sewa->harga, (int) $data['id_customer']);
+            $this->pastikanDp($data, $biaya);
+            $sewa->update([...$data, ...$biaya]);
         });
 
         $sewa->refresh();
@@ -199,7 +205,10 @@ class SewaController extends Controller
             $sewa->update(['status' => Sewa::BATAL]);
         });
 
-        return back()->with('toast', ['type' => 'info', 'title' => $sewa->id_sewa.' dibatalkan', 'message' => 'Tetap tercatat di Laporan dengan status Batal.']);
+        return back()->with('toast', ['type' => 'info', 'title' => $sewa->id_sewa.' dibatalkan',
+            'message' => 'Tetap tercatat di Laporan dengan status Batal.'
+                .($sewa->dp > 0 ? ' DP Rp '.number_format($sewa->dp, 0, ',', '.').' tercatat; kembalikan ke customer bila perlu.' : ''),
+            ...($sewa->dp > 0 ? ['duration' => 10000] : [])]);
     }
 
     /** Kirim ulang email yang relevan dengan kondisi sewa saat ini (tombol manual). */
@@ -339,6 +348,7 @@ class SewaController extends Controller
             'jam_sewa' => ['required', 'date_format:H:i'],
             'tgl_kembali' => ['required', 'date', 'after_or_equal:tlg_sewa'],
             'jam_kembali' => ['required', 'date_format:H:i'],
+            'dp' => ['nullable', 'integer', 'min:0'],
         ], [
             'id_mobil.required' => 'Pilih mobil terlebih dahulu.',
             'id_customer.required' => 'Pilih customer terlebih dahulu.',
@@ -349,6 +359,17 @@ class SewaController extends Controller
             throw ValidationException::withMessages(['jam_kembali' => 'Waktu kembali harus setelah waktu sewa.']);
         }
 
+        $data['dp'] = (int) ($data['dp'] ?? 0);
+
         return $data;
+    }
+
+    private function pastikanDp(array $data, array $biaya): void
+    {
+        if ($data['dp'] > $biaya['subtotal']) {
+            throw ValidationException::withMessages([
+                'dp' => 'DP tidak boleh melebihi biaya sewa Rp '.number_format($biaya['subtotal'], 0, ',', '.').'.',
+            ]);
+        }
     }
 }

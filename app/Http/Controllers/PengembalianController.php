@@ -65,11 +65,12 @@ class PengembalianController extends Controller
             // Denda selalu dihitung di server, tidak mempercayai angka dari browser.
             $denda = Sewa::hitungDenda((float) $sewa->harga, $sewa->batasKembali(), $dikembalikan)['denda'];
             $total = $sewa->biayaSewa() + $denda + $kerusakan;
-            $bayar = isset($data['bayar']) ? (float) $data['bayar'] : $total;
+            $sisa = max(0, $total - (int) $sewa->dp); // DP sudah dibayar di depan
+            $bayar = isset($data['bayar']) ? (float) $data['bayar'] : $sisa;
 
-            if ($bayar < $total) {
+            if ($bayar < $sisa) {
                 throw ValidationException::withMessages([
-                    'bayar' => 'Uang dibayar kurang dari total Rp '.number_format($total, 0, ',', '.').'.',
+                    'bayar' => 'Uang dibayar kurang dari sisa tagihan Rp '.number_format($sisa, 0, ',', '.').'.',
                 ]);
             }
 
@@ -78,7 +79,7 @@ class PengembalianController extends Controller
                 'jam_pengembalian' => $data['jam_pengembalian'],
                 'denda' => $denda,
                 'bayar' => $bayar,
-                'uang_kembali' => $bayar - $total,
+                'uang_kembali' => $bayar - $sisa,
                 'biaya_kerusakan' => $kerusakan,
                 'catatan_kembali' => $data['catatan_kembali'] ?? null,
                 'status' => Sewa::SELESAI,

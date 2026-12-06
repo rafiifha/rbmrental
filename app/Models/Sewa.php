@@ -35,13 +35,14 @@ class Sewa extends Model
     public $timestamps = false;
 
     protected $fillable = [
-        'id_sewa', 'id_customer', 'id_mobil', 'harga', 'durasi_hari', 'subtotal', 'diskon', 'ket_diskon', 'denda', 'bayar', 'uang_kembali',
+        'id_sewa', 'id_customer', 'id_mobil', 'harga', 'durasi_hari', 'subtotal', 'diskon', 'ket_diskon', 'dp', 'denda', 'bayar', 'uang_kembali',
         'tlg_sewa', 'jam_sewa', 'tgl_kembali', 'jam_kembali', 'tgl_pengembalian', 'jam_pengembalian', 'status',
         'catatan_serah', 'catatan_kembali', 'biaya_kerusakan',
     ];
 
     protected $attributes = [
         'denda' => 0,
+        'dp' => 0,
         'bayar' => 0,
         'uang_kembali' => 0,
         'status' => self::TIDAK_SELESAI,
@@ -54,6 +55,7 @@ class Sewa extends Model
             'durasi_hari' => 'integer',
             'subtotal' => 'integer',
             'diskon' => 'integer',
+            'dp' => 'integer',
             'biaya_kerusakan' => 'integer',
             'denda' => 'float',
             'bayar' => 'float',
@@ -186,6 +188,27 @@ class Sewa extends Model
     public function total(): float
     {
         return $this->biayaSewa() + (float) $this->denda + (float) $this->biaya_kerusakan;
+    }
+
+    /** Yang masih harus dibayar setelah dikurangi DP. */
+    public function sisaTagihan(): float
+    {
+        return max(0, $this->total() - (int) $this->dp);
+    }
+
+    /** Uang yang sudah diterima dari customer (DP + pembayaran saat kembali, tanpa kembalian). */
+    public function totalDibayar(): float
+    {
+        return (int) $this->dp + max(0, (float) $this->bayar - (float) $this->uang_kembali);
+    }
+
+    public function statusBayar(): string
+    {
+        return match (true) {
+            $this->isSelesai() => 'Lunas',
+            (int) $this->dp > 0 => 'DP',
+            default => 'Belum bayar',
+        };
     }
 
     public function mulai(): Carbon

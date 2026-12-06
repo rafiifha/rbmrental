@@ -107,8 +107,12 @@ class NotaPdf
         $pdf->SetTextColor(10, 10, 10);
         $pdf->Ln(2);
 
+        if ((int) $sewa->dp > 0) {
+            $baris('Uang muka (DP)', $rp($sewa->dp));
+            $baris('Sisa tagihan', $rp($sewa->sisaTagihan()), true);
+        }
         if ((float) $sewa->bayar > 0) {
-            $baris('Dibayar', $rp($sewa->bayar));
+            $baris((int) $sewa->dp > 0 ? 'Dibayar saat kembali' : 'Dibayar', $rp($sewa->bayar));
             $baris('Kembalian', $rp($sewa->uang_kembali));
         }
 

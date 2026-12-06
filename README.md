@@ -41,6 +41,11 @@ Stack tampilan: Blade + Tailwind CSS 4 + Alpine.js + ikon Lucide + font Plus Jak
   - setiap hari penuh terlambat = 1× harga harian;
   - sisa jam = `RENTAL_DENDA_PER_JAM_PERSEN` (default 10%) harga harian per jam, **maksimal 1× harga harian**.
 - Denda selalu dihitung ulang di server; angka di browser hanya pratinjau.
+- **Uang muka (DP)** opsional, diisi saat membuat atau mengubah sewa/booking (maksimal sebesar biaya sewa).
+  Saat pengembalian yang ditagih hanya **sisa** = biaya sewa + denda + kerusakan − DP.
+  Status bayar: *Belum bayar* → *DP* → *Lunas* (saat mobil dikembalikan). Bila dibatalkan, DP tetap tercatat di Laporan
+  untuk dikembalikan secara manual bila perlu.
+- Menghapus transaksi permanen dari Laporan hanya bisa dilakukan admin.
 - Transaksi lama (sebelum aturan per hari) disimpan dengan `subtotal = harga`, jadi laporan historis tidak berubah.
 - Customer tidak bisa menyewa dua mobil sekaligus; mobil yang disewa tidak bisa disewa lagi.
 - Mobil/customer yang punya riwayat sewa tidak bisa dihapus.

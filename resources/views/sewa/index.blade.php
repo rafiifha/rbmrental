@@ -85,6 +85,11 @@
                             <p class="font-medium tabular-nums">Rp {{ number_format($s->biayaSewa(), 0, ',', '.') }}</p>
                             <p class="text-xs text-muted">{{ $s->durasi_hari ?? 1 }} hari × {{ number_format($s->harga, 0, ',', '.') }}</p>
                             @if ($s->diskon > 0)<p class="text-xs text-muted" title="{{ $s->ket_diskon }}">diskon −{{ number_format($s->diskon, 0, ',', '.') }}</p>@endif
+                            @if ($s->dp > 0)
+                                <span class="badge badge-ok mt-1" title="Sisa Rp {{ number_format($s->biayaSewa() - $s->dp, 0, ',', '.') }} saat kembali">DP {{ number_format($s->dp, 0, ',', '.') }}</span>
+                            @else
+                                <span class="badge badge-light mt-1">Belum bayar</span>
+                            @endif
                         </td>
                         <td>
                             <div class="flex items-center justify-end gap-1">
@@ -126,7 +131,7 @@
                                             </a>
                                         @endif
                                         <form method="POST" action="{{ route('sewa.batal', $s) }}" data-danger data-confirm-title="Batalkan {{ $s->id_sewa }}?"
-                                              data-confirm="{{ $s->isDipesan() ? 'Booking dibatalkan dan jadwal mobil kembali kosong.' : 'Sewa dibatalkan dan mobil kembali tersedia.' }} Transaksi tetap tercatat di Laporan sebagai Batal."
+                                              data-confirm="{{ $s->isDipesan() ? 'Booking dibatalkan dan jadwal mobil kembali kosong.' : 'Sewa dibatalkan dan mobil kembali tersedia.' }} Transaksi tetap tercatat di Laporan sebagai Batal.{{ $s->dp > 0 ? ' Customer sudah membayar DP Rp '.number_format($s->dp, 0, ',', '.').'.' : '' }}"
                                               data-confirm-text="Batalkan">
                                             @csrf
                                             <button class="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-danger hover:bg-red-50">

@@ -99,7 +99,14 @@
                         <td class="whitespace-nowrap text-right tabular-nums {{ $s->denda > 0 ? 'text-danger' : 'text-muted' }}">{{ $s->denda > 0 ? $rp($s->denda) : '—' }}
                             @if ($s->biaya_kerusakan > 0)<p class="text-xs text-danger" title="{{ $s->catatan_kembali }}">+ kerusakan {{ $rp($s->biaya_kerusakan) }}</p>@endif
                         </td>
-                        <td class="whitespace-nowrap text-right font-semibold tabular-nums {{ $s->isBatal() ? 'text-neutral-400 line-through' : '' }}">{{ $rp($s->total()) }}</td>
+                        <td class="whitespace-nowrap text-right tabular-nums">
+                            <p class="font-semibold {{ $s->isBatal() ? 'text-neutral-400 line-through' : '' }}">{{ $rp($s->total()) }}</p>
+                            @if ($s->dp > 0 && ! $s->isSelesai())
+                                <p class="text-xs {{ $s->isBatal() ? 'text-warn' : 'text-muted' }}">DP {{ $rp($s->dp) }}</p>
+                            @elseif ($s->dp > 0)
+                                <p class="text-xs text-muted">termasuk DP {{ $rp($s->dp) }}</p>
+                            @endif
+                        </td>
                         <td>
                             @include('partials.status-sewa')
                         </td>
@@ -116,11 +123,13 @@
                                 @elseif ($s->isDipesan())
                                     <a href="{{ route('sewa.edit', $s) }}" class="btn btn-ghost btn-icon btn-sm" title="Ubah booking" aria-label="Ubah booking"><i data-lucide="pencil"></i></a>
                                 @endif
+                                @if (auth()->user()->isAdmin())
                                 <form method="POST" action="{{ route('sewa.destroy', $s) }}" data-danger data-confirm-title="Hapus transaksi {{ $s->id_sewa }}?"
                                       data-confirm="Transaksi akan dihapus permanen dari laporan.">
                                     @csrf @method('DELETE')
                                     <button class="btn btn-ghost btn-icon btn-sm hover:!text-danger" title="Hapus" aria-label="Hapus"><i data-lucide="trash-2"></i></button>
                                 </form>
+                                @endif
                             </div>
                         </td>
                     </tr>
