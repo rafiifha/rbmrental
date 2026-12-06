@@ -1053,4 +1053,71 @@ class RentalTest extends TestCase
         $this->actingAs($this->petugas)->delete("/sewa/{$sewa->id_sewa}");
         $this->assertNull(Sewa::find($sewa->id_sewa));
     }
+
+    public function test_blacklist_customer_tidak_bisa_sewa_baru(): void
+    {
+        $m = $this->mobil();
+        $c = $this->customer();
+        $booking = $this->buatSewa($m, $c, ['tlg_sewa' => now()->addDays(3)->format('Y-m-d'), 'tgl_kembali' => now()->addDays(4)->format('Y-m-d'), 'mode' => 'booking']);
+        $this->assertTrue($booking->isDipesan());
+
+        // Petugas biasa tidak bisa memasang blacklist.
+        $biasa = Petugas::create(['id_petugas' => 2, 'nama_petugas' => 'Biasa', 'username' => 'biasa', 'password' => Hash::make('rahasia123')]);
+        $this->actingAs($biasa)->post("/customer/{$c->id_customer}/blacklist", ['alasan_blacklist' => 'x']);
+        $this->assertFalse($c->fresh()->blacklist);
+        $this->get("/customer/{$c->id_customer}/edit")->assertOk()->assertDontSee('Masukkan blacklist');
+
+        // Admin: alasan wajib.
+        $this->actingAs($this->petugas);
+        $this->post("/customer/{$c->id_customer}/blacklist", ['alasan_blacklist' => ''])->assertSessionHasErrorsIn('blacklist', 'alasan_blacklist');
+        $this->post("/customer/{$c->id_customer}/blacklist", ['alasan_blacklist' => 'Mobil dikembalikan penyok'])
+            ->assertSessionHas('toast', fn ($t) => str_contains($t['message'], '1 booking'));
+        $c->refresh();
+        $this->assertTrue($c->blacklist);
+        $this->assertNotNull($c->tgl_blacklist);
+
+        // Tampil di daftar & form, dan tidak bisa dipilih untuk sewa baru.
+        $this->get('/customer')->assertSee('Blacklist');
+        $this->get('/customer?blacklist=1')->assertSee('Budi 1');
+        $this->get("/customer/{$c->id_customer}/edit")->assertSee('Mobil dikembalikan penyok')->assertSee('Cabut blacklist');
+        $this->post('/sewa', $this->sewaPayload($this->mobil(['no_plat' => 'B 9 C']), $c))
+            ->assertSessionHasErrors(['id_customer' => 'Budi 1 ada di blacklist: Mobil dikembalikan penyok.']);
+
+        // Booking lama: boleh diubah, tapi mobil tidak bisa diserahkan.
+        $this->put("/sewa/{$booking->id_sewa}", $this->sewaPayload($m, $c, [
+            'tlg_sewa' => now()->addDays(3)->format('Y-m-d'), 'tgl_kembali' => now()->addDays(5)->format('Y-m-d'),
+        ]))->assertSessionHasNoErrors();
+        $this->post("/sewa/{$booking->id_sewa}/serahkan")->assertSessionHas('toast', fn ($t) => $t['type'] === 'error');
+        $this->assertTrue($booking->fresh()->isDipesan());
+
+        // Booking lain tidak bisa dipindahkan ke customer yang di-blacklist.
+        $lain = $this->buatSewa($this->mobil(['no_plat' => 'B 8 C']), $this->customer(2));
+        $this->put("/sewa/{$lain->id_sewa}", $this->sewaPayload(Mobil::find($lain->id_mobil), $c))->assertSessionHasErrors('id_customer');
+
+        // Cabut: bisa menyewa lagi.
+        $this->delete("/customer/{$c->id_customer}/blacklist");
+        $this->assertFalse($c->fresh()->blacklist);
+        $this->assertNull($c->fresh()->alasan_blacklist);
+        $this->post("/sewa/{$booking->id_sewa}/serahkan")->assertSessionHas('toast', fn ($t) => $t['type'] === 'success');
+    }
+
+    public function test_no_identitas_unik_dan_bisa_dicari(): void
+    {
+        $this->actingAs($this->petugas);
+        $c = $this->customer();
+        $this->put("/customer/{$c->id_customer}", [
+            'nama_customer' => 'Budi 1', 'gender' => 'Laki-laki', 'no_telpon' => '08120000001', 'alamat' => 'Bandung', 'no_identitas' => '3273010101900001',
+        ])->assertSessionHasNoErrors();
+        $this->assertSame('3273010101900001', $c->fresh()->no_identitas);
+
+        $c2 = $this->customer(2);
+        $this->put("/customer/{$c2->id_customer}", [
+            'nama_customer' => 'Budi 2', 'gender' => 'Laki-laki', 'no_telpon' => '08120000002', 'alamat' => 'Bandung', 'no_identitas' => '3273010101900001',
+        ])->assertSessionHasErrors(['no_identitas' => 'No. KTP/SIM sudah terdaftar untuk customer lain.']);
+        $this->put("/customer/{$c2->id_customer}", [
+            'nama_customer' => 'Budi 2', 'gender' => 'Laki-laki', 'no_telpon' => '08120000002', 'alamat' => 'Bandung', 'no_identitas' => '12AB',
+        ])->assertSessionHasErrors('no_identitas');
+
+        $this->get('/customer?search=32730101')->assertSee('Budi 1')->assertDontSee('Budi 2');
+    }
 }

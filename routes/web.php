@@ -56,6 +56,8 @@ Route::middleware('auth')->group(function () {
         Route::delete('petugas/{petugas}', [PetugasController::class, 'destroy'])->name('petugas.destroy');
         Route::post('petugas/tes-email', [PetugasController::class, 'tesEmail'])->name('petugas.tes-email')->middleware('throttle:5,1');
         Route::delete('customer/{customer}', [CustomerController::class, 'destroy'])->name('customer.destroy');
+        Route::post('customer/{customer}/blacklist', [CustomerController::class, 'blacklist'])->name('customer.blacklist');
+        Route::delete('customer/{customer}/blacklist', [CustomerController::class, 'hapusBlacklist'])->name('customer.blacklist.hapus');
         Route::delete('mobil/{mobil}', [MobilController::class, 'destroy'])->name('mobil.destroy');
         Route::delete('sewa/{sewa}', [SewaController::class, 'destroy'])->name('sewa.destroy');
     });

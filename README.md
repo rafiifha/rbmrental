@@ -24,7 +24,7 @@ Stack tampilan: Blade + Tailwind CSS 4 + Alpine.js + ikon Lucide + font Plus Jak
 | Sewa Aktif | Daftar mobil yang sedang disewa (filter terlambat), sewa baru, ubah, batalkan, kembalikan. |
 | Laporan | Semua transaksi, filter status/tanggal, ringkasan, unduh CSV (Excel), nota PDF. |
 | Mobil | Grid armada + foto, filter status, tambah/ubah/hapus. |
-| Customer | Data penyewa + foto identitas. |
+| Customer | Data penyewa + No. KTP/SIM + foto identitas, riwayat sewa, blacklist. |
 | Petugas | *(khusus admin)* Tambah/hapus akun, atur peran, pengaturan email. Pendaftaran publik ditutup. Ganti password lewat menu akun. |
 
 ### Peran
@@ -46,6 +46,9 @@ Stack tampilan: Blade + Tailwind CSS 4 + Alpine.js + ikon Lucide + font Plus Jak
   Status bayar: *Belum bayar* → *DP* → *Lunas* (saat mobil dikembalikan). Bila dibatalkan, DP tetap tercatat di Laporan
   untuk dikembalikan secara manual bila perlu.
 - Menghapus transaksi permanen dari Laporan hanya bisa dilakukan admin.
+- **Blacklist customer** (khusus admin, wajib alasan): customer tidak bisa dipilih untuk sewa/booking baru dan booking
+  yang sudah ada tidak bisa diserahkan. Sewa yang sedang berjalan tetap bisa dikembalikan seperti biasa.
+- No. KTP/SIM opsional tapi unik (tidak boleh dipakai dua customer).
 - Transaksi lama (sebelum aturan per hari) disimpan dengan `subtotal = harga`, jadi laporan historis tidak berubah.
 - Customer tidak bisa menyewa dua mobil sekaligus; mobil yang disewa tidak bisa disewa lagi.
 - Mobil/customer yang punya riwayat sewa tidak bisa dihapus.

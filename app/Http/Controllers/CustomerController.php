@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Support\ProfilCustomer;
 use App\Support\Upload;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -15,6 +16,7 @@ class CustomerController extends Controller
     public function index(Request $request): View
     {
         $search = trim((string) $request->query('search'));
+        $hanyaBlacklist = $request->boolean('blacklist');
 
         $customers = Customer::query()
             ->withCount(['sewa as sewa_aktif_count' => fn ($q) => $q->aktif()])
@@ -22,13 +24,17 @@ class CustomerController extends Controller
                 ->where('nama_customer', 'like', "%{$search}%")
                 ->orWhere('id_customer', 'like', "%{$search}%")
                 ->orWhere('no_telpon', 'like', "%{$search}%")
+                ->orWhere('no_identitas', 'like', "%{$search}%")
                 ->orWhere('email', 'like', "%{$search}%")
                 ->orWhere('alamat', 'like', "%{$search}%")))
+            ->when($hanyaBlacklist, fn ($q) => $q->where('blacklist', true))
             ->orderBy('id_customer')
             ->paginate(15)
             ->withQueryString();
 
-        return view('customer.index', compact('customers', 'search'));
+        $jumlahBlacklist = Customer::where('blacklist', true)->count();
+
+        return view('customer.index', compact('customers', 'search', 'hanyaBlacklist', 'jumlahBlacklist'));
     }
 
     public function create(): View
@@ -50,7 +56,34 @@ class CustomerController extends Controller
 
     public function edit(Customer $customer): View
     {
-        return view('customer.form', compact('customer'));
+        return view('customer.form', [
+            'customer' => $customer,
+            'profil' => ProfilCustomer::untuk([$customer->id_customer])[$customer->id_customer] ?? ProfilCustomer::baru(),
+        ]);
+    }
+
+    public function blacklist(Request $request, Customer $customer): RedirectResponse
+    {
+        $data = $request->validateWithBag('blacklist', [
+            'alasan_blacklist' => ['required', 'string', 'max:255'],
+        ], ['alasan_blacklist.required' => 'Tuliskan alasan blacklist.']);
+
+        $customer->forceFill([...$data, 'blacklist' => true, 'tgl_blacklist' => now()])->save();
+
+        $terbuka = $customer->sewa()->dipesan()->count();
+
+        return back()->with('toast', [
+            'type' => 'success', 'title' => $customer->nama_customer.' masuk blacklist',
+            'message' => 'Tidak bisa dipilih untuk sewa baru.'.($terbuka ? " Masih ada {$terbuka} booking: batalkan di menu Sewa bila perlu." : ''),
+            ...($terbuka ? ['duration' => 10000] : []),
+        ]);
+    }
+
+    public function hapusBlacklist(Customer $customer): RedirectResponse
+    {
+        $customer->forceFill(['blacklist' => false, 'alasan_blacklist' => null, 'tgl_blacklist' => null])->save();
+
+        return back()->with('toast', ['type' => 'success', 'title' => $customer->nama_customer.' dikeluarkan dari blacklist']);
     }
 
     public function update(Request $request, Customer $customer): RedirectResponse
@@ -104,12 +137,18 @@ class CustomerController extends Controller
                 'required', 'regex:/^[0-9]{8,15}$/',
                 Rule::unique('customer', 'no_telpon')->ignore($customer?->id_customer, 'id_customer'),
             ],
+            'no_identitas' => [
+                'nullable', 'regex:/^[0-9]{10,20}$/',
+                Rule::unique('customer', 'no_identitas')->ignore($customer?->id_customer, 'id_customer'),
+            ],
             'email' => ['nullable', 'email', 'max:100'],
             'alamat' => ['required', 'string', 'max:255'],
             'foto_identitas' => [$customer ? 'nullable' : 'required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:2048'],
         ], [
             'no_telpon.regex' => 'Nomor telepon harus berupa angka (8–15 digit).',
             'no_telpon.unique' => 'Nomor telepon sudah terdaftar.',
+            'no_identitas.regex' => 'No. KTP/SIM harus berupa angka (10–20 digit).',
+            'no_identitas.unique' => 'No. KTP/SIM sudah terdaftar untuk customer lain.',
             'foto_identitas.max' => 'Ukuran foto identitas maksimal 2MB.',
         ]);
     }

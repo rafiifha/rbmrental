@@ -17,7 +17,14 @@ class Customer extends Model
 
     public $timestamps = false;
 
-    protected $fillable = ['id_customer', 'nama_customer', 'gender', 'no_telpon', 'email', 'alamat', 'foto_identitas'];
+    protected $fillable = ['id_customer', 'nama_customer', 'gender', 'no_telpon', 'no_identitas', 'email', 'alamat', 'foto_identitas'];
+
+    protected $attributes = ['blacklist' => false];
+
+    protected function casts(): array
+    {
+        return ['blacklist' => 'boolean', 'tgl_blacklist' => 'datetime'];
+    }
 
     public function sewa(): HasMany
     {

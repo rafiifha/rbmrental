@@ -79,6 +79,7 @@ class SewaController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $this->validated($request);
+        $this->pastikanBukanBlacklist((int) $data['id_customer']);
         $booking = $this->modeBooking($request, $data);
 
         $sewa = DB::transaction(function () use ($data, $booking) {
@@ -138,6 +139,9 @@ class SewaController extends Controller
         }
 
         $data = $this->validated($request);
+        if ((int) $data['id_customer'] !== (int) $sewa->id_customer) {
+            $this->pastikanBukanBlacklist((int) $data['id_customer']);
+        }
 
         DB::transaction(function () use ($data, $sewa) {
             $baru = Mobil::lockForUpdate()->findOrFail($data['id_mobil']);
@@ -166,6 +170,11 @@ class SewaController extends Controller
     {
         if (! $sewa->isDipesan()) {
             return back()->with('toast', ['type' => 'error', 'title' => 'Hanya booking yang bisa diserahkan.']);
+        }
+        if ($sewa->customer?->blacklist) {
+            return back()->with('toast', ['type' => 'error', 'title' => ($sewa->customer->nama_customer).' ada di blacklist',
+                'message' => 'Mobil tidak bisa diserahkan. Alasan: '.$sewa->customer->alasan_blacklist.'. Batalkan booking ini atau minta admin mencabut blacklist.',
+                'duration' => 12000]);
         }
 
         DB::transaction(function () use ($sewa) {
@@ -362,6 +371,16 @@ class SewaController extends Controller
         $data['dp'] = (int) ($data['dp'] ?? 0);
 
         return $data;
+    }
+
+    private function pastikanBukanBlacklist(int $idCustomer): void
+    {
+        $c = Customer::find($idCustomer);
+        if ($c?->blacklist) {
+            throw ValidationException::withMessages([
+                'id_customer' => $c->nama_customer.' ada di blacklist'.($c->alasan_blacklist ? ': '.$c->alasan_blacklist : '').'.',
+            ]);
+        }
     }
 
     private function pastikanDp(array $data, array $biaya): void

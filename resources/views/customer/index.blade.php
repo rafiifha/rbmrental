@@ -10,12 +10,22 @@
 
 @section('content')
     <div class="card">
-        <div class="card-header">
+        <div class="card-header flex-wrap gap-3">
             <form method="GET" action="{{ route('customer.index') }}" data-live class="input-group w-full sm:w-80">
                 <i data-lucide="search"></i>
-                <input type="search" name="search" value="{{ $search }}" class="input" placeholder="Cari nama, telepon, alamat…">
+                @if ($hanyaBlacklist)<input type="hidden" name="blacklist" value="1">@endif
+                <input type="search" name="search" value="{{ $search }}" class="input" placeholder="Cari nama, telepon, KTP/SIM, alamat…">
             </form>
-            <span id="live-jumlah" data-live-region class="hidden text-xs text-muted sm:block">{{ $customers->total() }} customer</span>
+            <div class="flex items-center gap-3">
+                <span id="live-jumlah" data-live-region class="hidden text-xs text-muted sm:block">{{ $customers->total() }} customer</span>
+                @if ($jumlahBlacklist || $hanyaBlacklist)
+                    <a href="{{ route('customer.index', array_filter(['search' => $search, 'blacklist' => $hanyaBlacklist ? null : 1])) }}"
+                       class="btn btn-sm {{ $hanyaBlacklist ? 'btn-danger' : 'btn-secondary' }}">
+                        <i data-lucide="ban"></i> Blacklist <span class="tabular-nums">{{ $jumlahBlacklist }}</span>
+                        @if ($hanyaBlacklist)<i data-lucide="x"></i>@endif
+                    </a>
+                @endif
+            </div>
         </div>
         <div id="live-hasil" data-live-region>
         <div class="table-wrap">
@@ -33,7 +43,7 @@
                                 </span>
                                 <div>
                                     <p class="font-medium">{{ $c->nama_customer }}</p>
-                                    <p class="text-xs text-muted">#{{ $c->id_customer }} · {{ $c->gender }}</p>
+                                    <p class="text-xs text-muted">#{{ $c->id_customer }} · {{ $c->gender }}@if ($c->no_identitas) · <span class="tabular-nums">{{ $c->no_identitas }}</span>@endif</p>
                                 </div>
                             </div>
                         </td>
@@ -54,7 +64,9 @@
                             @endif
                         </td>
                         <td class="max-md:order-2 max-md:text-right">
-                            @if ($c->sewa_aktif_count)
+                            @if ($c->blacklist)
+                                <span class="badge badge-danger" title="{{ $c->alasan_blacklist }}">Blacklist</span>
+                            @elseif ($c->sewa_aktif_count)
                                 <span class="badge badge-info">Menyewa</span>
                             @else
                                 <span class="badge badge-ok">Bebas</span>

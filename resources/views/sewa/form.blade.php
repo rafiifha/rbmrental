@@ -11,6 +11,8 @@
     ])->values();
     $customerJs = $customers->map(fn ($c) => [
         'id' => $c->id_customer, 'nama' => $c->nama_customer, 'telp' => $c->no_telpon,
+        // Customer sewa yang sedang diubah tetap boleh, walau sudah di-blacklist setelahnya.
+        'blacklist' => $c->blacklist && (int) $c->id_customer !== (int) $sewa->id_customer ? ($c->alasan_blacklist ?: 'tanpa keterangan') : null,
         'profil' => $profil[$c->id_customer] ?? \App\Support\ProfilCustomer::baru(),
         'terakhir' => $terakhir[$c->id_customer] ?? null,
     ])->values();
@@ -233,13 +235,14 @@
                         <div x-cloak x-show="open" x-transition.origin.top
                              class="absolute z-20 mt-1.5 max-h-64 w-full overflow-y-auto rounded-xl border border-line bg-paper p-1 shadow-pop">
                             <template x-for="c in filteredCustomers" :key="c.id">
-                                <button type="button" @click="if (!bentrokCustomer[c.id]) { customer = c.id; qCustomer = ''; open = false }"
+                                <button type="button" @click="if (!blokirCustomer(c)) { customer = c.id; qCustomer = ''; open = false }"
                                         class="flex w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm"
-                                        :class="bentrokCustomer[c.id] ? 'cursor-not-allowed opacity-60' : (customer === c.id ? 'bg-neutral-100' : 'hover:bg-neutral-100')">
+                                        :class="blokirCustomer(c) ? 'cursor-not-allowed opacity-60' : (customer === c.id ? 'bg-neutral-100' : 'hover:bg-neutral-100')">
                                     <span class="min-w-0">
-                                        <span class="font-medium" x-text="c.nama"></span> <span class="text-xs text-muted" x-text="'#' + c.id"></span>
-                                        <span class="badge ml-1 !py-0 !text-[10px]" :class="badgeProfil(c.profil)" x-text="c.profil.label"></span>
-                                        <span x-show="bentrokCustomer[c.id]" class="block truncate text-[11px] text-danger" x-text="bentrokCustomer[c.id]"></span>
+                                        <span class="font-medium" :class="c.blacklist && 'line-through'" x-text="c.nama"></span> <span class="text-xs text-muted" x-text="'#' + c.id"></span>
+                                        <span x-show="c.blacklist" class="badge badge-danger ml-1 !py-0 !text-[10px]">Blacklist</span>
+                                        <span x-show="!c.blacklist" class="badge ml-1 !py-0 !text-[10px]" :class="badgeProfil(c.profil)" x-text="c.profil.label"></span>
+                                        <span x-show="blokirCustomer(c)" class="block truncate text-[11px] text-danger" x-text="blokirCustomer(c)"></span>
                                     </span>
                                     <span class="shrink-0 text-xs tabular-nums text-muted" x-text="c.telp"></span>
                                 </button>
@@ -402,6 +405,7 @@
                 },
                 get selectedMobil() { return this.mobils.find(m => m.id === this.mobil) },
                 get selectedCustomer() { return this.customers.find(c => c.id === this.customer) },
+                blokirCustomer(c) { return c.blacklist ? 'Blacklist: ' + c.blacklist : this.bentrokCustomer[c.id] },
                 get tersediaCount() { return this.mobils.filter(m => !this.bentrokMobil[m.id]).length },
                 get filteredMobils() {
                     const q = this.qMobil.toLowerCase();
